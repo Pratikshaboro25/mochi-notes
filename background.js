@@ -30,19 +30,43 @@ const MAX_NOTES_PER_REQUEST = 30;
 // A retired model (404) or a model that stays busy moves on to the next one.
 const RETRYABLE = [429, 500, 502, 503, 504];
 
+const REQUEST_TIMEOUT_MS = 20000; // give up on a single try after 20 seconds
+
+// One API call with a time limit, so a stuck request can't hang forever.
+async function callModel(model, apiKey, body){
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+        return await fetch(`${API_BASE}/models/${model}:generateContent`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+            body: JSON.stringify(body),
+            signal: controller.signal
+        });
+    } catch (e) {
+        return { ok: false, status: 504 }; // timed out or network error: treat as busy
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 async function tryModels(models, apiKey, body){
     let res;
     for (const model of models) {
-        for (let attempt = 1; attempt <= 3; attempt++) {
-            res = await fetch(`${API_BASE}/models/${model}:generateContent`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-                body
-            });
+        for (let attempt = 1; attempt <= 2; attempt++) {
+            res = await callModel(model, apiKey, body);
+
+            // Some models don't accept the "no thinking" setting; if so, retry once without it.
+            if (res.status === 400 && body.generationConfig.thinkingConfig) {
+                const { thinkingConfig, ...rest } = body.generationConfig;
+                body = { ...body, generationConfig: rest };
+                res = await callModel(model, apiKey, body);
+            }
+
             if (res.ok) return res;
             if (res.status === 404) break;               // retired model: try the next one
             if (!RETRYABLE.includes(res.status)) return res; // real error (e.g. bad key): stop
-            if (attempt < 3) await new Promise(r => setTimeout(r, attempt * 1500));
+            if (attempt < 2) await new Promise(r => setTimeout(r, 1000));
         }
     }
     return res;
@@ -78,10 +102,16 @@ Rules:
 - If a note is too vague to make a useful question (for example "see this part again"), skip it.
 Return a JSON array of objects with keys "noteIndex" (the note's number), "question" and "answer".`;
 
-    const body = JSON.stringify({
+    const body = {
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.3 }
-    });
+        generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.3,
+            maxOutputTokens: 2048,
+            // Writing flashcards doesn't need the model's slow "thinking" step, so it's turned off for speed.
+            thinkingConfig: { thinkingBudget: 0 }
+        }
+    };
 
     // Try the remembered model (if any), then Google's "latest" alias.
     const { geminiModel } = await chrome.storage.local.get("geminiModel");
