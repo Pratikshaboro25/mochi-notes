@@ -2,11 +2,51 @@
 // Keeping the API call here (not in content.js) means the request isn't subject to
 // YouTube's page restrictions, and the API key never touches the YouTube page.
 
-// Models are tried in order. Google retires old model names over time (a retired one
-// returns 404), so if the first is gone the request falls back to the next.
-// "gemini-flash-latest" is Google's alias that always points at the current Flash model.
-const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-flash-latest"];
+// No model version is hard-coded. Google retires model names over time, so:
+// 1. "gemini-flash-latest" is Google's own alias that always points at the current Flash model.
+// 2. If that ever fails, the extension asks Google which models this key can use,
+//    picks the newest Flash model, and remembers it for next time.
+const API_BASE = "https://generativelanguage.googleapis.com/v1beta";
+const DEFAULT_MODEL = "gemini-flash-latest";
+
+// Asks Google for the models available to this key and returns the newest stable Flash model.
+async function discoverFlashModel(apiKey){
+    const res = await fetch(`${API_BASE}/models?pageSize=200`, { headers: { "x-goog-api-key": apiKey } });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const candidates = (data.models || [])
+        .filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
+        .map(m => m.name.replace("models/", ""))
+        .filter(name => name.includes("flash"))
+        .filter(name => !/lite|preview|exp|tts|image|audio|live|thinking|embedding/.test(name));
+    // Newest first: compare the version number in the name (e.g. 3.8 > 2.5)
+    const version = name => parseFloat((name.match(/(\d+(\.\d+)?)/) || [0, 0])[1]);
+    candidates.sort((a, b) => version(b) - version(a));
+    return candidates[0] || null;
+}
 const MAX_NOTES_PER_REQUEST = 30;
+
+// Busy or temporary errors are retried with a short wait (1.5s, then 3s).
+// A retired model (404) or a model that stays busy moves on to the next one.
+const RETRYABLE = [429, 500, 502, 503, 504];
+
+async function tryModels(models, apiKey, body){
+    let res;
+    for (const model of models) {
+        for (let attempt = 1; attempt <= 3; attempt++) {
+            res = await fetch(`${API_BASE}/models/${model}:generateContent`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+                body
+            });
+            if (res.ok) return res;
+            if (res.status === 404) break;               // retired model: try the next one
+            if (!RETRYABLE.includes(res.status)) return res; // real error (e.g. bad key): stop
+            if (attempt < 3) await new Promise(r => setTimeout(r, attempt * 1500));
+        }
+    }
+    return res;
+}
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg.type === "GENERATE_FLASHCARDS") {
@@ -43,15 +83,19 @@ Return a JSON array of objects with keys "noteIndex" (the note's number), "quest
         generationConfig: { responseMimeType: "application/json", temperature: 0.3 }
     });
 
-    let res;
-    for (const model of GEMINI_MODELS) {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-        res = await fetch(url, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
-            body
-        });
-        if (res.status !== 404) break; // 404 = this model name was retired, try the next one
+    // Try the remembered model (if any), then Google's "latest" alias.
+    const { geminiModel } = await chrome.storage.local.get("geminiModel");
+    const models = [...new Set([geminiModel, DEFAULT_MODEL].filter(Boolean))];
+
+    let res = await tryModels(models, geminiApiKey, body);
+
+    // Still failing because of the model (retired or stuck busy)? Ask Google what's available.
+    if (!res.ok && (res.status === 404 || RETRYABLE.includes(res.status))) {
+        const discovered = await discoverFlashModel(geminiApiKey);
+        if (discovered && !models.includes(discovered)) {
+            res = await tryModels([discovered], geminiApiKey, body);
+            if (res.ok) await chrome.storage.local.set({ geminiModel: discovered });
+        }
     }
 
     if (!res.ok) {
@@ -60,7 +104,9 @@ Return a JSON array of objects with keys "noteIndex" (the note's number), "quest
             401: "Your API key isn't valid. Paste a new one in the extension popup.",
             403: "Your API key doesn't have access. Create a new key in Google AI Studio.",
             404: "The AI model isn't available right now. Try again later.",
-            429: "Too many requests for the free tier. Wait a minute and try again."
+            429: "Too many requests for the free tier. Wait a minute and try again.",
+            500: "Google's AI service had a hiccup. Try again in a minute.",
+            503: "Google's AI service is busy right now. Try again in a minute."
         };
         throw new Error(messages[res.status] || `The AI service returned an error (${res.status}). Try again.`);
     }
