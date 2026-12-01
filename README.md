@@ -17,6 +17,8 @@ Recently my sister started her own preparation and ran into exactly the same pro
 - Mochi's mood follows your habits: happy when you've studied today, sleepy when flashcards are piling up, and it gently nudges you to review
 - Click Mochi to say hi
 
+<img src="screenshots/mochi-stages.png" alt="Mochi's five growth stages" width="420">
+
 **Why:** revision only works if you come back to it. Mochi is a small habit loop (study → XP → growth, plus a daily streak) that makes returning to your flashcards feel rewarding instead of like a chore.
 
 ### Capture notes while you watch
@@ -26,7 +28,7 @@ Recently my sister started her own preparation and ran into exactly the same pro
 - Search all notes on a video by keyword
 - Sort by video timestamp or by date added
 
-<!-- Screenshot: note box on a YouTube video -->
+<img src="screenshots/panel.png" alt="Study panel with Mochi and timestamped notes" width="700">
 
 ### ✨ AI flashcard suggestions
 - One click sends the notes on a video that don't have a flashcard yet to Google's Gemini model
@@ -34,7 +36,7 @@ Recently my sister started her own preparation and ran into exactly the same pro
 - **You stay in control:** nothing is saved automatically. You see every suggestion, untick the weak ones and keep the rest
 - The AI's response is checked before it's shown: broken output, empty answers and cards that don't match a note are dropped
 
-<!-- Screenshot: AI suggestions review screen -->
+<img src="screenshots/ai-suggestions.png" alt="AI flashcard suggestions" width="700">
 
 ### Flashcards with spaced repetition
 - Turn any note into your own question-and-answer flashcard
@@ -43,7 +45,7 @@ Recently my sister started her own preparation and ran into exactly the same pro
 - The panel header shows how many cards are due on the current video
 - Keyboard shortcuts while reviewing: Space to flip, 1 = Again, 2 = Got it, arrow keys to move (YouTube's own shortcuts are paused during review)
 
-<!-- Screenshot: flashcard review -->
+<img src="screenshots/review.png" alt="Flashcard review with spaced repetition" width="700">
 
 ### A calm, out-of-the-way interface
 - A calm study aesthetic: soft pastels (lavender, sage, peach, sky), dotted-paper background, ruled lines on notes and flashcards, serif headings and gentle animations (turned off automatically if your system prefers reduced motion)
