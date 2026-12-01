@@ -1,4 +1,6 @@
-# 📝 YouTube Notes & Flashcards
+# ✿ Mochi Notes
+
+*Timestamped notes, AI flashcards and spaced repetition for YouTube lectures, with a little study buddy who grows as you learn.*
 
 A Chrome extension that turns YouTube lectures into something you can actually revise from. Pin notes to the exact second of a video, let AI turn them into flashcards, and review them with spaced repetition so the right cards come back on the right day.
 
@@ -120,5 +122,4 @@ This was my first Chrome extension, built from scratch without a starter templat
 
 ## 👤 Author
 
-Built by **Pratiksha Boro**.
-LinkedIn: https://www.linkedin.com/in/pratiksha-8a175424b/
+Built by **Pratiksha Boro**, IIT Kharagpur

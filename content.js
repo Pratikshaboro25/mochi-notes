@@ -1,4 +1,4 @@
-// YouTube Notes & Flashcards: content script
+// Mochi Notes: content script
 // Runs on YouTube. Captures timestamped notes, manages flashcards with spaced
 // repetition, and builds all of the on-page interface.
 

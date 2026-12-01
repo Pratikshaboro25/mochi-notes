@@ -1,6 +1,6 @@
 {
     "manifest_version": 3,
-    "name": "YouTube Notes & Flashcards",
+    "name": "Mochi Notes",
     "version": "0.2.0",
     "description": "Timestamped notes, AI-suggested flashcards and spaced-repetition review for YouTube videos.",
     "permissions": ["storage"],
