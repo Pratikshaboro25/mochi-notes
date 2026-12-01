@@ -1,7 +1,41 @@
 <!DOCTYPE html>
 <html>
-    <body style="width: 220px; padding: 12px; font-family: sans-serif;">
-        <h3>YouTube Notes & Flashcards</h3>
-        <p>Open any YouTube video. The note box appears in the bottom-right corner.</p>
-    </body>
+<head>
+    <meta charset="utf-8">
+    <style>
+        body { width: 260px; padding: 12px; font-family: sans-serif; font-size: 13px; color: #222; }
+        h3 { margin: 0 0 10px; font-size: 15px; }
+        .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; }
+        .stat { background: #f2f2f2; border-radius: 6px; padding: 8px; }
+        .stat b { display: block; font-size: 18px; }
+        .stat span { color: #666; font-size: 11px; }
+        .due b { color: #c00; }
+        label { display: block; font-size: 12px; margin-bottom: 4px; color: #444; }
+        input { width: 100%; box-sizing: border-box; padding: 6px; margin-bottom: 6px; }
+        button { width: 100%; padding: 6px; cursor: pointer; background: #339; color: #fff; border: none; border-radius: 4px; }
+        #keyStatus { font-size: 11px; color: #666; margin-top: 6px; min-height: 14px; }
+        .hint { font-size: 11px; color: #666; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <h3>YouTube Notes & Flashcards</h3>
+
+    <div class="stats">
+        <div class="stat"><b id="statNotes">0</b><span>notes</span></div>
+        <div class="stat"><b id="statVideos">0</b><span>videos</span></div>
+        <div class="stat"><b id="statCards">0</b><span>flashcards</span></div>
+        <div class="stat due"><b id="statDue">0</b><span>due today</span></div>
+        <div class="stat"><b id="statMastered">0</b><span>mastered (box 5)</span></div>
+        <div class="stat"><b id="statAi">0</b><span>AI-suggested cards kept</span></div>
+    </div>
+
+    <label for="apiKey">Gemini API key (for AI flashcards)</label>
+    <input id="apiKey" type="password" placeholder="Paste your key">
+    <button id="saveKey">Save key</button>
+    <div id="keyStatus"></div>
+
+    <div class="hint">Get a free key at aistudio.google.com. It is stored only in this browser.</div>
+
+    <script src="popup.js"></script>
+</body>
 </html>

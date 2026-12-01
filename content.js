@@ -28,6 +28,28 @@ function openVideoAt(videoId, seconds){
     window.open(`https://www.youtube.com/watch?v=${videoId}&t=${seconds}s`, "_blank");
 }
 
+// ---------- Spaced repetition (Leitner boxes) ----------
+// Every flashcard sits in a box from 1 to 5. Knowing a card moves it up one box,
+// missing it sends it back to box 1. Higher boxes wait longer before coming back.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const BOX_INTERVAL_DAYS = { 1: 1, 2: 2, 3: 4, 4: 8, 5: 16 };
+
+function isDue(card){
+    return (card.nextReview || 0) <= Date.now(); // cards from before v2 have no date, so they count as due
+}
+
+function scheduleCard(card, known){
+    const currentBox = card.box || 1;
+    const box = known ? Math.min(currentBox + 1, 5) : 1;
+    return {
+        ...card,
+        status: known ? "known" : "unknown",
+        box: box,
+        lastReviewed: Date.now(),
+        nextReview: Date.now() + BOX_INTERVAL_DAYS[box] * DAY_MS
+    };
+}
+
 function makeNoteLine(note){
     const wrap = document.createElement("span");
     const time = document.createElement("b");
@@ -77,6 +99,7 @@ function createNoteBox(){
     });
 
     const box = document.createElement("div");
+    box.id = "yt-notes-box";
     box.style.cssText = "position:fixed; bottom:200px; right:20px; z-index:99999;" + "background:#222; color:#fff; padding:12px; border-radius:8px;" + "width:240px; font-family:sans-serif; box-shadow:0 2px 10px rgba(0,0,0,0.5);";
 
     const tagSelect = document.createElement("select");
@@ -110,7 +133,13 @@ function createNoteBox(){
     list.id = "yt-notes-list";
     list.style.cssText = "max-height:150px; overflow-y:auto; margin-bottom:8px; font-size:13px;";
 
+    const aiBtn = document.createElement("button");
+    aiBtn.textContent = "✨ AI flashcards from my notes";
+    aiBtn.style.cssText = "width:100%; padding:6px; cursor:pointer; margin-bottom:6px;" + "background:#a0522d; color:#fff; border:none; border-radius:4px;";
+    aiBtn.addEventListener("click", openAiGenerator);
+
     const reviewBtn = document.createElement("button");
+    reviewBtn.id = "yt-review-btn";
     reviewBtn.textContent = "📚 Review Flashcards";
     reviewBtn.style.cssText = "width:100%; padding:6px; cursor:pointer; margin-bottom:6px;" + "background:#339; color:#fff; border:none; border-radius:4px;";
     reviewBtn.addEventListener("click", openReviewMode);
@@ -139,6 +168,7 @@ function createNoteBox(){
     exportBtn.style.cssText = "width:100%; padding:6px; cursor:pointer; margin-bottom:6px;" + "background:#555; color:#fff; border:none; border-radius:4px;";
     exportBtn.addEventListener("click", exportAllData);
 
+    box.appendChild(aiBtn);
     box.appendChild(reviewBtn);
     box.appendChild(reviseBtn);
     box.appendChild(browseBtn);
@@ -154,8 +184,21 @@ function createNoteBox(){
 }
 
 createNoteBox();
-renderNotes();
-backfillVideoTitle();
+refreshForCurrentPage();
+
+// YouTube is a single-page app: moving to another video doesn't reload the page,
+// so the content script isn't re-run. YouTube fires this event after each navigation.
+document.addEventListener("yt-navigate-finish", refreshForCurrentPage);
+
+function refreshForCurrentPage(){
+    const box = document.getElementById("yt-notes-box");
+    const onVideoPage = location.pathname === "/watch" && getVideoId();
+    if (box) box.style.display = onVideoPage ? "block" : "none";
+    if (onVideoPage) {
+        renderNotes();
+        backfillVideoTitle();
+    }
+}
 
 async function getNotesForCurrentVideo(){
     const result = await chrome.storage.local.get("notes");
@@ -241,6 +284,16 @@ async function renderNotes(searchTerm = ""){
         item.appendChild(deleteBtn);
         list.appendChild(item);
     });
+
+    updateDueCount();
+}
+
+async function updateDueCount(){
+    const reviewBtn = document.getElementById("yt-review-btn");
+    if (!reviewBtn) return;
+    const cards = await getFlashcardsForCurrentVideo();
+    const due = cards.filter(isDue).length;
+    reviewBtn.textContent = due > 0 ? `📚 Review Flashcards (${due} due)` : "📚 Review Flashcards";
 }
 
 async function deleteNote(noteId){
@@ -258,7 +311,7 @@ async function markRevisionStatus(noteId, status){
     await chrome.storage.local.set({ notes: updated });
 }
 
-async function saveFlashcard(question, answer, videoId, noteId){
+async function saveFlashcard(question, answer, videoId, noteId, source = "manual"){
     const card = {
         id: crypto.randomUUID(),
         videoId: videoId,
@@ -266,6 +319,9 @@ async function saveFlashcard(question, answer, videoId, noteId){
         question: question,
         answer: answer,
         status: "new",
+        source: source,       // "manual" or "ai"
+        box: 1,
+        nextReview: Date.now(), // a new card is due straight away
         createdAt: Date.now()
     };
 
@@ -325,6 +381,7 @@ function openFlashcardEditor(note, defaultAnswer, onSaved){
         await saveFlashcard(question, answer, note.videoId, note.id);
         overlay.remove();
         if (onSaved) onSaved();
+        updateDueCount();
     });
 
     cancelBtn.addEventListener("click", () => overlay.remove());
@@ -343,11 +400,16 @@ function openFlashcardEditor(note, defaultAnswer, onSaved){
 }
 
 async function openReviewMode(){
-    const cards = await getFlashcardsForCurrentVideo();
-    if (cards.length === 0) {
+    const allCards = await getFlashcardsForCurrentVideo();
+    if (allCards.length === 0) {
         alert("No flashcards available for this video.");
         return;
     }
+
+    // Review only what's due. If nothing is due, allow extra practice on everything.
+    const dueCards = allCards.filter(isDue);
+    const cards = dueCards.length > 0 ? dueCards : allCards;
+    const sessionLabel = dueCards.length > 0 ? "Due today" : "Nothing due, extra practice";
 
     let index = 0;
     let showingAnswer = false;
@@ -372,7 +434,7 @@ async function openReviewMode(){
     function renderCard(){
         const card = cards[index];
         showingAnswer = false;
-        counter.textContent = `Card ${index + 1} of ${cards.length} — ${card.status}`;
+        counter.textContent = `${sessionLabel} · Card ${index + 1} of ${cards.length} · Box ${card.box || 1} of 5`;
         cardText.textContent = card.question;
     }
 
@@ -413,23 +475,27 @@ async function openReviewMode(){
         renderCard();
     });
 
-    async function markStatus(status) {
-        cards[index].status = status;
+    async function markStatus(known) {
+        const scheduled = scheduleCard(cards[index], known);
+        cards[index] = scheduled;
         const result = await chrome.storage.local.get("flashcards");
-        const allCards = result.flashcards || [];
-        const updated = allCards.map(c => c.id === cards[index].id ? { ...c, status } : c);
+        const storedCards = result.flashcards || [];
+        const updated = storedCards.map(c => c.id === scheduled.id ? scheduled : c);
         await chrome.storage.local.set({ flashcards: updated });
         index = (index + 1) % cards.length;
         renderCard();
     }
 
-    knownBtn.addEventListener("click", () => markStatus("known"));
-    unknownBtn.addEventListener("click", () => markStatus("unknown"));
+    knownBtn.addEventListener("click", () => markStatus(true));
+    unknownBtn.addEventListener("click", () => markStatus(false));
 
     const closeBtn = document.createElement("button");
     closeBtn.textContent = "Close";
     closeBtn.style.cssText = "margin-top:14px; width:100%; border:none;" + "background:none; color:#888; cursor:pointer;";
-    closeBtn.addEventListener("click", () => overlay.remove());
+    closeBtn.addEventListener("click", () => {
+        overlay.remove();
+        updateDueCount();
+    });
 
     controls.appendChild(prevBtn);
     controls.appendChild(unknownBtn);
@@ -700,4 +766,111 @@ async function openAllVideosBrowser(){
     document.body.appendChild(overlay);
 
     renderVideoList();
+}
+// ---------- AI flashcard suggestions ----------
+// Sends this video's notes (only ones that don't already have a flashcard) to the
+// background worker, which asks Gemini for question/answer pairs. Nothing is saved
+// automatically: the student reviews each suggestion and keeps only the good ones.
+async function openAiGenerator(){
+    const notes = await getNotesForCurrentVideo();
+    const cards = await getFlashcardsForCurrentVideo();
+    const notesWithCard = new Set(cards.map(c => c.noteId));
+    const pending = notes
+        .filter(n => !notesWithCard.has(n.id))
+        .sort((a, b) => a.seconds - b.seconds);
+
+    if (pending.length === 0) {
+        alert(notes.length === 0
+            ? "Write a few notes on this video first."
+            : "Every note on this video already has a flashcard.");
+        return;
+    }
+
+    const overlay = document.createElement("div");
+    overlay.style.cssText = "position:fixed; top:0; left:0; width:100%; height:100%;" + "background:rgba(0,0,0,0.85); z-index:999999; display:flex;" + "align-items:center; justify-content:center; font-family:sans-serif;";
+
+    const panel = document.createElement("div");
+    panel.style.cssText = "background:#222; color:#fff; padding:20px; border-radius:10px;" + "width:380px; max-height:75vh; overflow-y:auto; box-sizing:border-box;";
+
+    const title = document.createElement("div");
+    title.textContent = "✨ AI flashcard suggestions";
+    title.style.cssText = "font-size:16px; margin-bottom:10px; color:#8cf;";
+
+    const status = document.createElement("div");
+    status.textContent = `Reading ${pending.length} note(s) and writing questions...`;
+    status.style.cssText = "font-size:13px; color:#ccc; margin-bottom:10px;";
+
+    const closeBtn = document.createElement("button");
+    closeBtn.textContent = "Close";
+    closeBtn.style.cssText = "margin-top:10px; width:100%; border:none; background:none; color:#888; cursor:pointer;";
+    closeBtn.addEventListener("click", () => overlay.remove());
+
+    panel.appendChild(title);
+    panel.appendChild(status);
+    panel.appendChild(closeBtn);
+    overlay.appendChild(panel);
+    document.body.appendChild(overlay);
+
+    let response;
+    try {
+        response = await chrome.runtime.sendMessage({
+            type: "GENERATE_FLASHCARDS",
+            videoTitle: getVideoTitle(),
+            notes: pending.map(n => ({ id: n.id, timestamp: n.timestamp, text: n.text }))
+        });
+    } catch (e) {
+        response = { ok: false, error: "Extension was reloaded. Refresh this YouTube tab and try again." };
+    }
+
+    if (!response || !response.ok) {
+        status.textContent = (response && response.error) || "Something went wrong. Try again.";
+        status.style.color = "#f88";
+        return;
+    }
+    if (response.cards.length === 0) {
+        status.textContent = "The AI couldn't make useful questions from these notes. Try writing fuller notes.";
+        return;
+    }
+
+    status.textContent = `${response.cards.length} suggestion(s). Untick any you don't want, then save.`;
+
+    const checkboxes = [];
+    response.cards.forEach(card => {
+        const row = document.createElement("label");
+        row.style.cssText = "display:flex; gap:8px; padding:8px; margin-bottom:6px; background:#333; border-radius:6px; cursor:pointer;";
+
+        const check = document.createElement("input");
+        check.type = "checkbox";
+        check.checked = true;
+        checkboxes.push({ check, card });
+
+        const textWrap = document.createElement("div");
+        textWrap.style.cssText = "font-size:13px;";
+        const q = document.createElement("div");
+        q.style.cssText = "margin-bottom:4px;";
+        q.textContent = (card.timestamp ? `[${card.timestamp}] ` : "") + "Q: " + card.question;
+        const a = document.createElement("div");
+        a.style.cssText = "color:#aaa;";
+        a.textContent = "A: " + card.answer;
+        textWrap.appendChild(q);
+        textWrap.appendChild(a);
+
+        row.appendChild(check);
+        row.appendChild(textWrap);
+        panel.insertBefore(row, closeBtn);
+    });
+
+    const saveBtn = document.createElement("button");
+    saveBtn.textContent = "Save selected flashcards";
+    saveBtn.style.cssText = "width:100%; padding:8px; margin-top:6px; cursor:pointer;" + "background:#339; color:#fff; border:none; border-radius:4px;";
+    saveBtn.addEventListener("click", async () => {
+        const chosen = checkboxes.filter(c => c.check.checked).map(c => c.card);
+        for (const card of chosen) {
+            await saveFlashcard(card.question, card.answer, getVideoId(), card.noteId, "ai");
+        }
+        overlay.remove();
+        renderNotes();
+        alert(`Saved ${chosen.length} of ${checkboxes.length} AI flashcards.`);
+    });
+    panel.insertBefore(saveBtn, closeBtn);
 }
