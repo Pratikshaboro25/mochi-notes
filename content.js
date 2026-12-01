@@ -33,7 +33,9 @@ const STYLES = `
 .ytn-icon-btn { background: rgba(255,255,255,0.6); border: none; color: var(--ytn-muted); cursor: pointer; width: 28px; height: 28px; border-radius: 50%; font-size: 16px; line-height: 1; padding: 0; transition: background 0.2s, color 0.2s; }
 .ytn-icon-btn:hover { background: #fff; color: var(--ytn-ink); }
 .ytn-body { display: flex; flex-direction: column; gap: 14px; padding: 14px 16px 16px; overflow-y: auto; }
-.ytn-panel.ytn-collapsed .ytn-body { display: none; }
+.ytn-panel.ytn-collapsed .ytn-body, .ytn-panel.ytn-collapsed .ytn-panel-foot { display: none; }
+.ytn-body { flex: 1 1 auto; min-height: 0; }
+.ytn-panel-foot { flex-shrink: 0; padding: 12px 16px 14px; border-top: 1px solid var(--ytn-line); background: var(--ytn-paper); }
 .ytn-label { font-family: var(--ytn-serif); font-style: italic; font-size: 13px; color: var(--ytn-muted); margin-bottom: 6px; }
 .ytn-textarea, .ytn-input, .ytn-select {
     width: 100%; background: #fff; color: var(--ytn-ink); border: 1px solid var(--ytn-line);
@@ -595,8 +597,10 @@ function createNoteBox(){
     notesSection.appendChild(notesHead);
     notesSection.appendChild(list);
 
-    // Study actions
+    // Study actions: kept in a footer outside the scrolling area, so they're always visible
+    const footer = el("div", "ytn-panel-foot");
     const actions = el("div", "ytn-grid");
+    footer.appendChild(actions);
     const aiBtn = el("button", "ytn-btn ytn-btn-primary", "✧ AI flashcards");
     aiBtn.addEventListener("click", openAiGenerator);
     const reviewBtn = el("button", "ytn-btn", "Review cards");
@@ -611,9 +615,9 @@ function createNoteBox(){
     body.appendChild(createPetCard());
     body.appendChild(composer);
     body.appendChild(notesSection);
-    body.appendChild(actions);
     panel.appendChild(header);
     panel.appendChild(body);
+    panel.appendChild(footer);
     document.body.appendChild(panel);
 }
 
@@ -1138,7 +1142,7 @@ function quickCardsFromNotes(notes){
 
 // ---------- AI flashcard suggestions ----------
 // Sends this video's notes (only ones that don't already have a flashcard) to the
-// background worker, which asks Gemini for question/answer pairs. Nothing is saved
+// background worker, which asks Gemini or OpenAI for question/answer pairs. Nothing is saved
 // automatically: the student reviews each suggestion and keeps only the good ones.
 async function openAiGenerator(){
     const notes = await getNotesForCurrentVideo();
@@ -1212,8 +1216,9 @@ async function openAiGenerator(){
         return;
     }
 
+    const providerName = response.provider === "openai" ? "OpenAI" : "Gemini";
     showSuggestions(response.cards, "ai",
-        `${response.cards.length} suggestion(s). Untick any you don't want to keep.`);
+        `${response.cards.length} suggestion(s) from ${providerName}. Untick any you don't want to keep.`);
 
     function showSuggestions(suggestedCards, source, message){
     status.textContent = message;

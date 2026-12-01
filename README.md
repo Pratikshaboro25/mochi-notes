@@ -33,12 +33,14 @@ Recently my sister started her own preparation and ran into exactly the same pro
 <img src="screenshots/panel.png" alt="Study panel with Mochi and timestamped notes" width="700">
 
 ### ✨ AI flashcard suggestions
-- One click sends the notes on a video that don't have a flashcard yet to Google's Gemini model
+- One click sends the notes on a video that don't have a flashcard yet to an AI: **Google Gemini or OpenAI**, your choice
 - The AI writes one question and answer per note, testing understanding rather than word-for-word recall, using only what's in your notes
 - **You stay in control:** nothing is saved automatically. You see every suggestion, untick the weak ones and keep the rest
 - The AI's response is checked before it's shown: broken output, empty answers and cards that don't match a note are dropped
-- **Never a dead end:** if Google's AI is busy or unreachable, one click makes *quick cards* on your own computer instead. "Term: meaning" notes become "What is term?" cards, and other notes become fill-in-the-blank cards
-- **No model version is hard-coded:** it uses Google's `gemini-flash-latest` alias and, if that ever stops working, asks Google which Flash model is available and switches to it automatically
+- **Two providers, automatic fallback:** in Auto mode, if one provider fails (busy, out of quota), Mochi tries the other
+- **Never a dead end:** if no AI is available, one click makes *quick cards* on your own computer instead. "Term: meaning" notes become "What is term?" cards, and other notes become fill-in-the-blank cards
+- **No model version has to stay right forever:** Automatic mode uses Google's `gemini-flash-latest` alias, and if a model is retired, Mochi asks the provider which models are available and switches by itself
+- **Careful with free quotas:** busy errors get one quick retry, but "limit reached" errors are never retried, so a click doesn't burn through your free quota
 
 <img src="screenshots/ai-suggestions.png" alt="AI flashcard suggestions" width="700">
 
@@ -68,15 +70,15 @@ Recently my sister started her own preparation and ran into exactly the same pro
 
 ### Progress popup
 - Click the extension icon to see your notes, videos, flashcards, cards due today, mastered cards and AI cards kept
-- This is also where you add your Gemini API key, which is stored only in your browser
+- AI settings (tucked away until you need them): choose the provider, add a Gemini and/or OpenAI key (stored only in your browser), and pick a model or leave it on Automatic
 
 ## 🏗️ How it works
 
 The extension has five parts:
 
 1. **Content script** (`content.js`): runs on YouTube. It reads the page's `<video>` element to capture and jump to timestamps, and builds the whole interface (side panel, flashcard review, library, AI review screen) with plain DOM code, no frameworks. All styles live in one injected stylesheet with `ytn-` prefixed class names so they never clash with YouTube's CSS, and every dialog uses one shared modal component. YouTube doesn't reload the page when you switch videos, so the script listens for YouTube's `yt-navigate-finish` event to refresh the notes and hides the box on pages without a video.
-2. **Background service worker** (`background.js`): makes the call to the Gemini API. Keeping it here means the API key never touches the YouTube page. The content script asks for flashcards with `chrome.runtime.sendMessage`.
-3. **Popup** (`popup.html` + `popup.js`): shows progress stats and stores the API key.
+2. **Background service worker** (`background.js`): makes the calls to Gemini or OpenAI, with provider fallback, model discovery, time limits and friendly error messages. Keeping it here means API keys never touch the YouTube page. The content script asks for flashcards with `chrome.runtime.sendMessage`.
+3. **Popup** (`popup.html` + `popup.js`): shows progress stats and Mochi, and stores AI settings and keys.
 4. **Mochi** (in `content.js`): XP, streak and last study day are stored as one small object. Mochi is drawn as inline SVG; the sprout changes with the growth stage and the face changes with the mood (studied today, cards due, or neither).
 5. **Storage** (`chrome.storage.local`): notes and flashcards are saved as lists in the browser, filtered by video ID when read and grouped for the library. Every save reads the current data, updates it and writes it back.
 
@@ -84,16 +86,16 @@ No build step, no npm install, no dependencies.
 
 ## 🛠️ Tech
 
-Vanilla JavaScript (ES6+, async/await), Chrome Extension Manifest V3, `chrome.storage.local`, Gemini API.
+Vanilla JavaScript (ES6+, async/await), Chrome Extension Manifest V3, `chrome.storage.local`, Gemini API, OpenAI API.
 
 ## 📂 Project structure
 
 ```
-YT-notes/
+mochi-notes/
 ├── manifest.json     # Extension config, permissions, scripts
 ├── content.js        # Notes, flashcards, spaced repetition, revision, library, export, AI review screen
-├── background.js     # Gemini API call and checking of the AI response
-├── popup.html        # Toolbar popup: stats and API key
+├── background.js     # Gemini/OpenAI calls, fallback and checking of the AI response
+├── popup.html        # Toolbar popup: stats, Mochi and AI settings
 └── popup.js          # Popup logic
 ```
 
@@ -104,7 +106,7 @@ YT-notes/
 3. Turn on **Developer mode** (top right)
 4. Click **Load unpacked** and select this folder
 5. Open any YouTube video. The study panel appears on the right
-6. For AI flashcards: get a free API key at [Google AI Studio](https://aistudio.google.com), click the extension icon, paste it and click **Save key**
+6. For AI flashcards: get a free key at [Google AI Studio](https://aistudio.google.com) and/or an [OpenAI API key](https://platform.openai.com/api-keys), click the extension icon, open **AI flashcard settings**, paste it and click **Save**
 
 ## 🧠 What I learned
 
@@ -124,5 +126,5 @@ This was my first Chrome extension, built from scratch without a starter templat
 
 ## 👤 Author
 
-Built by **Pratiksha Boro**, IIT Kharagpur
+Built by **Pratiksha Boro**
 LinkedIn: https://www.linkedin.com/in/pratiksha-8a175424b/

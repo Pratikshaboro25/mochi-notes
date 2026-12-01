@@ -1,10 +1,13 @@
 {
     "manifest_version": 3,
     "name": "Mochi Notes",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Timestamped notes, AI-suggested flashcards and spaced-repetition review for YouTube videos.",
     "permissions": ["storage"],
-    "host_permissions": ["https://generativelanguage.googleapis.com/*"],
+    "host_permissions": [
+        "https://generativelanguage.googleapis.com/*",
+        "https://api.openai.com/*"
+    ],
     "background": {
         "service_worker": "background.js"
     },
