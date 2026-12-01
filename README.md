@@ -37,6 +37,8 @@ Recently my sister started her own preparation and ran into exactly the same pro
 - The AI writes one question and answer per note, testing understanding rather than word-for-word recall, using only what's in your notes
 - **You stay in control:** nothing is saved automatically. You see every suggestion, untick the weak ones and keep the rest
 - The AI's response is checked before it's shown: broken output, empty answers and cards that don't match a note are dropped
+- **Never a dead end:** if Google's AI is busy or unreachable, one click makes *quick cards* on your own computer instead. "Term: meaning" notes become "What is term?" cards, and other notes become fill-in-the-blank cards
+- **No model version is hard-coded:** it uses Google's `gemini-flash-latest` alias and, if that ever stops working, asks Google which Flash model is available and switches to it automatically
 
 <img src="screenshots/ai-suggestions.png" alt="AI flashcard suggestions" width="700">
 
@@ -122,5 +124,5 @@ This was my first Chrome extension, built from scratch without a starter templat
 
 ## 👤 Author
 
-Built by **Pratiksha Boro**
+Built by **Pratiksha Boro**, IIT Kharagpur
 LinkedIn: https://www.linkedin.com/in/pratiksha-8a175424b/
