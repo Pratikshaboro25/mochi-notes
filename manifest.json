@@ -1,0 +1,16 @@
+{
+    "manifest_version": 3,
+    "name": "YouTube Notes & Flashcards",
+    "version": "0.1.0",
+    "description": "Timestamped notes, flashcards and revision for YouTube videos.",
+    "permissions": ["storage"],
+    "action": {
+        "default_popup": "popup.html"
+    },
+    "content_scripts": [
+        {
+            "matches": ["https://www.youtube.com/*"],
+            "js": ["content.js"]
+        }
+    ]
+}
