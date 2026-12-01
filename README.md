@@ -120,4 +120,5 @@ This was my first Chrome extension, built from scratch without a starter templat
 
 ## 👤 Author
 
-Built by **Pratiksha Boro**, IIT Kharagpur
+Built by **Pratiksha Boro**.
+LinkedIn: https://www.linkedin.com/in/pratiksha-8a175424b/
