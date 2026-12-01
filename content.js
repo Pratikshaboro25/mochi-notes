@@ -1093,6 +1093,49 @@ async function openAllVideosBrowser(){
     renderVideoList();
 }
 
+// ---------- Quick cards (no AI, works offline) ----------
+// Fallback for when the AI can't be reached. Builds simple cards from the note itself:
+//   "Ribosome: makes proteins"      -> Q: What is Ribosome?   A: makes proteins (formulas with "=" become fill-in-the-blank)
+//   "Mitochondria is the powerhouse" -> Q: What is Mitochondria? A: the powerhouse
+//   anything else with 4+ words      -> fill in the blank, hiding the longest key word
+const STOP_WORDS = new Set(["about", "after", "also", "because", "before", "being", "between", "could", "every", "from", "have", "into", "only", "other", "should", "some", "such", "than", "that", "their", "them", "then", "there", "these", "they", "this", "those", "very", "were", "what", "when", "where", "which", "while", "with", "would", "your"]);
+
+function quickCardFromNote(note){
+    const text = note.text.trim().replace(/\s+/g, " ");
+
+    // "term: meaning", "term - meaning", "term → meaning"
+    // ("=" is left out on purpose: "F = ma" is a formula, not a definition, so it becomes a fill-in-the-blank)
+    const split = text.match(/^([^=]{2,60}?)\s*(?::|→|->|—| - )\s*(.{3,})$/);
+    if (split) {
+        return { question: `What is ${split[1].trim()}?`, answer: split[2].trim() };
+    }
+    // "term is/are/means meaning"
+    const verb = text.match(/^(.{2,50}?)\s+(is|are|means)\s+(.{3,})$/i);
+    if (verb) {
+        const lead = verb[2].toLowerCase() === "are" ? "What are" : verb[2].toLowerCase() === "means" ? "What does" : "What is";
+        const tail = verb[2].toLowerCase() === "means" ? " mean?" : "?";
+        return { question: `${lead} ${verb[1].trim()}${tail}`, answer: verb[3].trim() };
+    }
+    // Fill in the blank: hide the longest meaningful word
+    const words = text.split(" ");
+    if (words.length < 4) return null;
+    const key = words
+        .map(w => w.replace(/[^\p{L}\p{N}-]/gu, ""))
+        .filter(w => w.length >= 4 && !STOP_WORDS.has(w.toLowerCase()))
+        .sort((a, b) => b.length - a.length)[0];
+    if (!key) return null;
+    return { question: `Fill in the blank: ${text.replace(key, "_____")}`, answer: key };
+}
+
+function quickCardsFromNotes(notes){
+    return notes
+        .map(note => {
+            const card = quickCardFromNote(note);
+            return card ? { ...card, noteId: note.id, timestamp: note.timestamp } : null;
+        })
+        .filter(Boolean);
+}
+
 // ---------- AI flashcard suggestions ----------
 // Sends this video's notes (only ones that don't already have a flashcard) to the
 // background worker, which asks Gemini for question/answer pairs. Nothing is saved
@@ -1143,17 +1186,39 @@ async function openAiGenerator(){
     progressTimers.forEach(clearTimeout);
     spinner.remove();
 
-    if (!response || !response.ok) {
-        status.textContent = (response && response.error) || "Something went wrong. Try again.";
+    // When the AI can't help, offer quick cards built from the notes instead, so it never dead-ends.
+    function offerQuickCards(message){
+        status.textContent = message;
         status.classList.add("ytn-status-error");
+        const quick = quickCardsFromNotes(pending);
+        if (quick.length === 0) return;
+        const foot = addFooter();
+        const quickBtn = el("button", "ytn-btn ytn-btn-primary", "Make quick cards without AI");
+        foot.appendChild(quickBtn);
+        quickBtn.addEventListener("click", () => {
+            quickBtn.remove();
+            status.classList.remove("ytn-status-error");
+            showSuggestions(quick, "quick",
+                `${quick.length} quick card(s) made from your notes, no AI needed. Untick any you don't want.`);
+        });
+    }
+
+    if (!response || !response.ok) {
+        offerQuickCards((response && response.error) || "Something went wrong. Try again.");
         return;
     }
     if (response.cards.length === 0) {
-        status.textContent = "The AI couldn't make useful questions from these notes. Try writing fuller notes.";
+        offerQuickCards("The AI couldn't make useful questions from these notes. Try writing fuller notes.");
         return;
     }
 
-    status.textContent = `${response.cards.length} suggestion(s). Untick any you don't want to keep.`;
+    showSuggestions(response.cards, "ai",
+        `${response.cards.length} suggestion(s). Untick any you don't want to keep.`);
+
+    function showSuggestions(suggestedCards, source, message){
+    status.textContent = message;
+    const response = { cards: suggestedCards };
+
 
     const checkboxes = [];
     response.cards.forEach(card => {
@@ -1196,10 +1261,11 @@ async function openAiGenerator(){
     saveBtn.addEventListener("click", async () => {
         const chosen = checkboxes.filter(c => c.check.checked).map(c => c.card);
         for (const card of chosen) {
-            await saveFlashcard(card.question, card.answer, getVideoId(), card.noteId, "ai");
+            await saveFlashcard(card.question, card.answer, getVideoId(), card.noteId, source);
         }
         close();
         renderNotes();
-        showToast(`Saved ${chosen.length} of ${checkboxes.length} AI flashcards ✧`);
+        showToast(`Saved ${chosen.length} of ${checkboxes.length} ${source === "ai" ? "AI" : "quick"} flashcards ✧`);
     });
+    }
 }
