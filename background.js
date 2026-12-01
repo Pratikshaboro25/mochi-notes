@@ -2,7 +2,10 @@
 // Keeping the API call here (not in content.js) means the request isn't subject to
 // YouTube's page restrictions, and the API key never touches the YouTube page.
 
-const GEMINI_MODEL = "gemini-2.5-flash"; // change here if Google AI Studio lists a newer model
+// Models are tried in order. Google retires old model names over time (a retired one
+// returns 404), so if the first is gone the request falls back to the next.
+// "gemini-flash-latest" is Google's alias that always points at the current Flash model.
+const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-flash-latest"];
 const MAX_NOTES_PER_REQUEST = 30;
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -35,22 +38,31 @@ Rules:
 - If a note is too vague to make a useful question (for example "see this part again"), skip it.
 Return a JSON array of objects with keys "noteIndex" (the note's number), "question" and "answer".`;
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
-    const res = await fetch(url, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": geminiApiKey
-        },
-        body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: "application/json", temperature: 0.3 }
-        })
+    const body = JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.3 }
     });
 
+    let res;
+    for (const model of GEMINI_MODELS) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+        res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": geminiApiKey },
+            body
+        });
+        if (res.status !== 404) break; // 404 = this model name was retired, try the next one
+    }
+
     if (!res.ok) {
-        const detail = await res.text();
-        throw new Error(`Gemini API error ${res.status}: ${detail.slice(0, 200)}`);
+        const messages = {
+            400: "The AI request was rejected. Check that your API key is correct.",
+            401: "Your API key isn't valid. Paste a new one in the extension popup.",
+            403: "Your API key doesn't have access. Create a new key in Google AI Studio.",
+            404: "The AI model isn't available right now. Try again later.",
+            429: "Too many requests for the free tier. Wait a minute and try again."
+        };
+        throw new Error(messages[res.status] || `The AI service returned an error (${res.status}). Try again.`);
     }
 
     const data = await res.json();
