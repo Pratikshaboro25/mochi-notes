@@ -10,6 +10,15 @@ Recently my sister started her own preparation and ran into exactly the same pro
 
 ## ✨ Features
 
+### ✿ Mochi, your study buddy
+- A small original creature that lives in the study panel and grows as you study
+- Every note (+2 XP) and flashcard review (+1, or +2 if you got it right) earns XP. The sprout on Mochi's head grows through five stages, from tiny sprout to full bloom
+- A daily streak counts the days in a row you've studied
+- Mochi's mood follows your habits: happy when you've studied today, sleepy when flashcards are piling up, and it gently nudges you to review
+- Click Mochi to say hi
+
+**Why:** revision only works if you come back to it. Mochi is a small habit loop (study → XP → growth, plus a daily streak) that makes returning to your flashcards feel rewarding instead of like a chore.
+
 ### Capture notes while you watch
 - Save a note pinned to the exact second of playback
 - Click any note to jump straight back to that moment in the video
@@ -17,8 +26,7 @@ Recently my sister started her own preparation and ran into exactly the same pro
 - Search all notes on a video by keyword
 - Sort by video timestamp or by date added
 
-<img width="1568" height="1234" alt="1-note-box" src="https://github.com/user-attachments/assets/d0a7cad5-b543-4eda-bc4c-97be988779c1" />
-
+<!-- Screenshot: note box on a YouTube video -->
 
 ### ✨ AI flashcard suggestions
 - One click sends the notes on a video that don't have a flashcard yet to Google's Gemini model
@@ -26,17 +34,22 @@ Recently my sister started her own preparation and ran into exactly the same pro
 - **You stay in control:** nothing is saved automatically. You see every suggestion, untick the weak ones and keep the rest
 - The AI's response is checked before it's shown: broken output, empty answers and cards that don't match a note are dropped
 
-<img width="2560" height="1600" alt="2-ai-suggestions" src="https://github.com/user-attachments/assets/dadef729-18e6-44f0-9120-0e27663c01df" />
-
+<!-- Screenshot: AI suggestions review screen -->
 
 ### Flashcards with spaced repetition
 - Turn any note into your own question-and-answer flashcard
 - Review mode shows only the cards due today. If nothing is due, you can still practise everything
 - Each card sits in a box from 1 to 5. Know it and it moves up a box, coming back in 1, 2, 4, 8, then 16 days. Miss it and it goes back to box 1
-- The review button shows how many cards are due on the current video
+- The panel header shows how many cards are due on the current video
+- Keyboard shortcuts while reviewing: Space to flip, 1 = Again, 2 = Got it, arrow keys to move (YouTube's own shortcuts are paused during review)
 
-<img width="2560" height="1600" alt="3-flashcard-review" src="https://github.com/user-attachments/assets/36d3b8ed-d230-4637-89b0-d3431365de3b" />
+<!-- Screenshot: flashcard review -->
 
+### A calm, out-of-the-way interface
+- A calm study aesthetic: soft pastels (lavender, sage, peach, sky), dotted-paper background, ruled lines on notes and flashcards, serif headings and gentle animations (turned off automatically if your system prefers reduced motion)
+- Collapse it to a small bar with one click so it never blocks the video (it remembers your choice)
+- Ctrl/Cmd + Enter saves a note; hover a note to make a flashcard or delete it
+- Short on-screen messages instead of browser pop-ups, and every dialog closes with Esc
 
 ### Revision mode
 - Go through a video's notes one at a time
@@ -53,12 +66,13 @@ Recently my sister started her own preparation and ran into exactly the same pro
 
 ## 🏗️ How it works
 
-The extension has four parts:
+The extension has five parts:
 
-1. **Content script** (`content.js`): runs on YouTube. It reads the page's `<video>` element to capture and jump to timestamps, and builds the whole interface (note box, flashcard review, library, AI review screen) with plain DOM code, no frameworks. YouTube doesn't reload the page when you switch videos, so the script listens for YouTube's `yt-navigate-finish` event to refresh the notes and hides the box on pages without a video.
+1. **Content script** (`content.js`): runs on YouTube. It reads the page's `<video>` element to capture and jump to timestamps, and builds the whole interface (side panel, flashcard review, library, AI review screen) with plain DOM code, no frameworks. All styles live in one injected stylesheet with `ytn-` prefixed class names so they never clash with YouTube's CSS, and every dialog uses one shared modal component. YouTube doesn't reload the page when you switch videos, so the script listens for YouTube's `yt-navigate-finish` event to refresh the notes and hides the box on pages without a video.
 2. **Background service worker** (`background.js`): makes the call to the Gemini API. Keeping it here means the API key never touches the YouTube page. The content script asks for flashcards with `chrome.runtime.sendMessage`.
 3. **Popup** (`popup.html` + `popup.js`): shows progress stats and stores the API key.
-4. **Storage** (`chrome.storage.local`): notes and flashcards are saved as lists in the browser, filtered by video ID when read and grouped for the library. Every save reads the current data, updates it and writes it back.
+4. **Mochi** (in `content.js`): XP, streak and last study day are stored as one small object. Mochi is drawn as inline SVG; the sprout changes with the growth stage and the face changes with the mood (studied today, cards due, or neither).
+5. **Storage** (`chrome.storage.local`): notes and flashcards are saved as lists in the browser, filtered by video ID when read and grouped for the library. Every save reads the current data, updates it and writes it back.
 
 No build step, no npm install, no dependencies.
 
@@ -83,7 +97,7 @@ YT-notes/
 2. Go to `chrome://extensions` (or `brave://extensions` in Brave)
 3. Turn on **Developer mode** (top right)
 4. Click **Load unpacked** and select this folder
-5. Open any YouTube video. The note box appears in the bottom-right corner
+5. Open any YouTube video. The study panel appears on the right
 6. For AI flashcards: get a free API key at [Google AI Studio](https://aistudio.google.com), click the extension icon, paste it and click **Save key**
 
 ## 🧠 What I learned

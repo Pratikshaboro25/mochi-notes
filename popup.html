@@ -3,38 +3,63 @@
 <head>
     <meta charset="utf-8">
     <style>
-        body { width: 260px; padding: 12px; font-family: sans-serif; font-size: 13px; color: #222; }
-        h3 { margin: 0 0 10px; font-size: 15px; }
-        .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; }
-        .stat { background: #f2f2f2; border-radius: 6px; padding: 8px; }
-        .stat b { display: block; font-size: 18px; }
-        .stat span { color: #666; font-size: 11px; }
-        .due b { color: #c00; }
-        label { display: block; font-size: 12px; margin-bottom: 4px; color: #444; }
-        input { width: 100%; box-sizing: border-box; padding: 6px; margin-bottom: 6px; }
-        button { width: 100%; padding: 6px; cursor: pointer; background: #339; color: #fff; border: none; border-radius: 4px; }
-        #keyStatus { font-size: 11px; color: #666; margin-top: 6px; min-height: 14px; }
-        .hint { font-size: 11px; color: #666; margin-top: 10px; }
+        * { box-sizing: border-box; }
+        body { width: 300px; margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; font-size: 13px; color: #4a4453;
+            background-color: #fbf8f3; background-image: radial-gradient(#e8e1d7 1px, transparent 1px); background-size: 16px 16px; }
+        .head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 14px; background: linear-gradient(135deg, #ece7f7, #fbe4da); }
+        h1 { font-family: Georgia, "Iowan Old Style", serif; font-style: italic; font-weight: normal; font-size: 18px; margin: 0; color: #5a4f6e; }
+        .version { font-size: 11px; font-weight: 600; background: rgba(255,255,255,0.75); color: #6d5ca8; padding: 2px 9px; border-radius: 999px; }
+        .wrap { padding: 16px 18px 18px; }
+        .hero { background: #fff; border: 1px solid #e8e1d7; border-radius: 20px; padding: 14px 16px; margin-bottom: 12px; display: flex; align-items: baseline; gap: 8px; box-shadow: 0 6px 18px rgba(74,68,83,0.08); }
+        .hero b { font-family: Georgia, serif; font-size: 30px; font-weight: normal; color: #6d5ca8; }
+        .hero span { font-family: Georgia, serif; font-style: italic; color: #948c9e; }
+        .petline { font-family: Georgia, serif; font-style: italic; color: #5a4f6e; background: #ece7f7; border-radius: 999px; padding: 7px 14px; margin-bottom: 12px; font-size: 12.5px; }
+        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+        .stat { background: #fff; border: 1px solid #e8e1d7; border-radius: 16px; padding: 9px 11px; }
+        .stat b { display: block; font-size: 17px; font-weight: 600; }
+        .stat span { color: #948c9e; font-size: 11px; }
+        .stat.sage { background: #e2eedd; border-color: transparent; } .stat.sage b { color: #4f7a47; }
+        .stat.peach { background: #fbe4da; border-color: transparent; } .stat.peach b { color: #b5603f; }
+        .stat.sky { background: #e1edf7; border-color: transparent; } .stat.sky b { color: #3f6f97; }
+        .section { font-family: Georgia, serif; font-style: italic; font-size: 13px; color: #948c9e; margin-bottom: 8px; }
+        .row { display: flex; gap: 8px; }
+        input { flex: 1; min-width: 0; background: #fff; color: #4a4453; border: 1px solid #e8e1d7; border-radius: 999px; padding: 8px 14px; font: inherit; outline: none; }
+        input:focus { border-color: #c9bde8; box-shadow: 0 0 0 4px rgba(157,140,207,0.15); }
+        button { background: linear-gradient(135deg, #b4a5e2, #9a88cc); color: #fff; border: none; border-radius: 999px; padding: 8px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+        #keyStatus { font-size: 12px; margin-top: 10px; color: #948c9e; }
+        #keyStatus.ok { color: #4f7a47; }
+        .hint { font-size: 11px; color: #948c9e; margin-top: 6px; line-height: 1.5; }
+        a { color: #6d5ca8; }
     </style>
 </head>
 <body>
-    <h3>YouTube Notes & Flashcards</h3>
+    <div class="head">
+        <h1>✿ YouTube Notes</h1>
+        <span class="version">v0.2</span>
+    </div>
+    <div class="wrap">
+
+    <div class="hero"><b id="statDue">0</b><span>flashcards due today</span></div>
+    <div class="petline" id="petLine">Mochi is waiting for your first note ✿</div>
 
     <div class="stats">
         <div class="stat"><b id="statNotes">0</b><span>notes</span></div>
         <div class="stat"><b id="statVideos">0</b><span>videos</span></div>
         <div class="stat"><b id="statCards">0</b><span>flashcards</span></div>
-        <div class="stat due"><b id="statDue">0</b><span>due today</span></div>
-        <div class="stat"><b id="statMastered">0</b><span>mastered (box 5)</span></div>
-        <div class="stat"><b id="statAi">0</b><span>AI-suggested cards kept</span></div>
+        <div class="stat sage"><b id="statMastered">0</b><span>mastered</span></div>
+        <div class="stat peach"><b id="statAi">0</b><span>AI cards kept</span></div>
+        <div class="stat sky"><b id="statReviewed">0</b><span>reviewed</span></div>
     </div>
 
-    <label for="apiKey">Gemini API key (for AI flashcards)</label>
-    <input id="apiKey" type="password" placeholder="Paste your key">
-    <button id="saveKey">Save key</button>
+    <div class="section">✧ AI flashcards</div>
+    <div class="row">
+        <input id="apiKey" type="password" placeholder="Paste Gemini API key">
+        <button id="saveKey">Save</button>
+    </div>
     <div id="keyStatus"></div>
+    <div class="hint">Get a free key at <a href="https://aistudio.google.com" target="_blank">aistudio.google.com</a>. It's stored only in this browser.</div>
 
-    <div class="hint">Get a free key at aistudio.google.com. It is stored only in this browser.</div>
+    </div>
 
     <script src="popup.js"></script>
 </body>
