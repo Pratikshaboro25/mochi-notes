@@ -1121,6 +1121,14 @@ async function openAiGenerator(){
     statusRow.appendChild(status);
     body.appendChild(statusRow);
 
+    // Progress messages, so a slow response never looks frozen.
+    const progressSteps = [
+        [6000, "Still writing… Google's servers can be slow, so I'm retrying automatically"],
+        [18000, "Almost there… trying another AI model"],
+        [35000, "This is taking longer than usual. Hang on a little more ☾"]
+    ];
+    const progressTimers = progressSteps.map(([ms, text]) => setTimeout(() => { status.textContent = text; }, ms));
+
     let response;
     try {
         response = await chrome.runtime.sendMessage({
@@ -1132,6 +1140,7 @@ async function openAiGenerator(){
         response = { ok: false, error: "The extension was reloaded. Refresh this YouTube tab and try again." };
     }
 
+    progressTimers.forEach(clearTimeout);
     spinner.remove();
 
     if (!response || !response.ok) {
