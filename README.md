@@ -1,101 +1,107 @@
 # 📝 YouTube Notes & Flashcards
 
-A Chrome extension that turns YouTube into a study tool: capture timestamped notes as you watch, let AI turn them into flashcards, and review with spaced repetition so you revise the right cards on the right day. Built with vanilla JavaScript and the Chrome Extension APIs, with zero external dependencies.
+A Chrome extension that turns YouTube lectures into something you can actually revise from. Pin notes to the exact second of a video, let AI turn them into flashcards, and review them with spaced repetition so the right cards come back on the right day.
 
-## Why
+## Why I built this
 
-Watching educational content on YouTube is easy. Retaining it isn't. Students rewatch whole videos to find one concept, and notes taken while watching rarely get revised. This extension closes that gap directly inside the page you're already watching: no tab-switching, no separate app, no copy-pasting timestamps by hand.
+During my JEE preparation, I learned a lot from YouTube lectures, but revising from them was painful. I couldn't remember where in a video a concept was explained, so I kept rewatching long lectures just to find one idea. I didn't know how to build anything back then.
+
+Recently my sister started her own preparation and ran into exactly the same problem. So I built this for her: a study layer that sits right on top of the YouTube video, so she doesn't have to struggle with it the way I did.
 
 ## ✨ Features
 
-**Capture**
+### Capture notes while you watch
 - Save a note pinned to the exact second of playback
-- Click any note to jump straight back to that moment
-- Tag notes as `important`, `revision`, or `doubt`
-- Live keyword search across all notes for a video
+- Click any note to jump straight back to that moment in the video
+- Tag notes as `important`, `revision` or `doubt`
+- Search all notes on a video by keyword
 - Sort by video timestamp or by date added
 
-<!-- Screenshot: note box on a YouTube video -->
+<img width="1568" height="1234" alt="1-note-box" src="https://github.com/user-attachments/assets/d0a7cad5-b543-4eda-bc4c-97be988779c1" />
 
-**✨ AI flashcard suggestions** (new in v0.2)
+
+### ✨ AI flashcard suggestions
 - One click sends the notes on a video that don't have a flashcard yet to Google's Gemini model
-- The model writes a question/answer pair per note, testing understanding rather than word-for-word recall, and is told to use only what's in the notes
-- Nothing is saved automatically: you see every suggestion, untick the weak ones and keep the rest
-- AI output is validated before it's shown (bad JSON, empty answers and unknown notes are dropped)
+- The AI writes one question and answer per note, testing understanding rather than word-for-word recall, using only what's in your notes
+- **You stay in control:** nothing is saved automatically. You see every suggestion, untick the weak ones and keep the rest
+- The AI's response is checked before it's shown: broken output, empty answers and cards that don't match a note are dropped
 
-<!-- Screenshot: AI suggestions review screen -->
+<img width="2560" height="1600" alt="2-ai-suggestions" src="https://github.com/user-attachments/assets/dadef729-18e6-44f0-9120-0e27663c01df" />
 
-**Flashcards with spaced repetition** (new in v0.2)
-- Turn any note into a custom question/answer flashcard through a guided editor
-- Review mode shows only the cards due today; if nothing is due you can still practise everything
-- Leitner system: each card sits in box 1 to 5. Knowing it moves it up a box (next review in 1, 2, 4, 8, then 16 days); missing it sends it back to box 1
+
+### Flashcards with spaced repetition
+- Turn any note into your own question-and-answer flashcard
+- Review mode shows only the cards due today. If nothing is due, you can still practise everything
+- Each card sits in a box from 1 to 5. Know it and it moves up a box, coming back in 1, 2, 4, 8, then 16 days. Miss it and it goes back to box 1
 - The review button shows how many cards are due on the current video
 
-<!-- Screenshot: flashcard review -->
+<img width="2560" height="1600" alt="3-flashcard-review" src="https://github.com/user-attachments/assets/36d3b8ed-d230-4637-89b0-d3431365de3b" />
 
-**Progress popup** (new in v0.2)
-- Notes, videos, flashcards, cards due today, mastered cards and AI cards kept, across every video
-- Where you paste your Gemini API key (stored only in your browser)
 
-**Revision Mode**
-- Cycle through a video's raw notes one at a time
-- Mark each as mastered or revisit-later, independent of the flashcard system
+### Revision mode
+- Go through a video's notes one at a time
+- Mark each as mastered or revisit-later
 
-**Cross-video Library**
-- Browse every video you've ever taken notes on, grouped by title
-- Jump to a note from a *different* video: it opens at the right timestamp in a new tab
-- Export everything as JSON, or export a single video's notes + flashcards individually
+### Library across all videos
+- Browse every video you've taken notes on, grouped by title
+- Click a note from any video to open it at the right timestamp in a new tab
+- Export everything as JSON, or export a single video's notes and flashcards
+
+### Progress popup
+- Click the extension icon to see your notes, videos, flashcards, cards due today, mastered cards and AI cards kept
+- This is also where you add your Gemini API key, which is stored only in your browser
 
 ## 🏗️ How it works
 
 The extension has four parts:
 
-1. **A content script** (`content.js`) injected into YouTube. It reads the native `<video>` element directly to capture/seek timestamps, and builds the entire UI (capture box, review overlays, library, AI review screen) through dynamic DOM construction, with no HTML templates or frameworks. YouTube is a single-page app, so the script listens for YouTube's `yt-navigate-finish` event to refresh notes when you switch videos and hides the box on non-video pages.
-2. **A background service worker** (`background.js`) that makes the Gemini API call. Keeping the call here means the API key never touches the YouTube page, and the request isn't subject to the page's restrictions. The content script asks for flashcards with `chrome.runtime.sendMessage`.
-3. **A popup** (`popup.html` + `popup.js`) for progress stats and the API key.
-4. **`chrome.storage.local`** as the persistence layer. Notes and flashcards are stored as flat arrays, filtered by video ID at read time and grouped on demand for the library. All storage operations are async and use a consistent read-modify-write pattern.
+1. **Content script** (`content.js`): runs on YouTube. It reads the page's `<video>` element to capture and jump to timestamps, and builds the whole interface (note box, flashcard review, library, AI review screen) with plain DOM code, no frameworks. YouTube doesn't reload the page when you switch videos, so the script listens for YouTube's `yt-navigate-finish` event to refresh the notes and hides the box on pages without a video.
+2. **Background service worker** (`background.js`): makes the call to the Gemini API. Keeping it here means the API key never touches the YouTube page. The content script asks for flashcards with `chrome.runtime.sendMessage`.
+3. **Popup** (`popup.html` + `popup.js`): shows progress stats and stores the API key.
+4. **Storage** (`chrome.storage.local`): notes and flashcards are saved as lists in the browser, filtered by video ID when read and grouped for the library. Every save reads the current data, updates it and writes it back.
 
-No build step, no bundler, no npm install.
+No build step, no npm install, no dependencies.
 
 ## 🛠️ Tech
 
-Vanilla JavaScript (ES6+, async/await), Chrome Extension Manifest V3, `chrome.storage.local`, Gemini API. No React, no frameworks, no dependencies.
+Vanilla JavaScript (ES6+, async/await), Chrome Extension Manifest V3, `chrome.storage.local`, Gemini API.
 
 ## 📂 Project structure
 
 ```
 YT-notes/
 ├── manifest.json     # Extension config, permissions, scripts
-├── content.js        # Capture, storage, UI, flashcards, spaced repetition, revision, export, AI review screen
-├── background.js     # Gemini API call + validation of the AI response
-├── popup.html        # Toolbar popup: stats + API key
+├── content.js        # Notes, flashcards, spaced repetition, revision, library, export, AI review screen
+├── background.js     # Gemini API call and checking of the AI response
+├── popup.html        # Toolbar popup: stats and API key
 └── popup.js          # Popup logic
 ```
 
 ## 🚀 Install locally
 
-1. Clone this repo
+1. Download or clone this repo
 2. Go to `chrome://extensions` (or `brave://extensions` in Brave)
-3. Enable **Developer Mode** (top right)
+3. Turn on **Developer mode** (top right)
 4. Click **Load unpacked** and select this folder
-5. Open any YouTube video: the note box appears in the bottom-right corner
-6. For AI flashcards: get a free API key at [Google AI Studio](https://aistudio.google.com), click the extension icon and paste it in
+5. Open any YouTube video. The note box appears in the bottom-right corner
+6. For AI flashcards: get a free API key at [Google AI Studio](https://aistudio.google.com), click the extension icon, paste it and click **Save key**
 
 ## 🧠 What I learned
 
-This was my first Chrome extension, built from scratch without any starter templates. A few things stood out along the way:
+This was my first Chrome extension, built from scratch without a starter template.
 
-- **Content script isolation**: a content script runs in its own JS world, separate from both the page and the extension popup. Getting notes to actually control the YouTube player meant understanding this boundary early.
-- **Async storage race conditions**: an early version of Revision Mode let rapid clicks overwrite each other's saves, because each click independently re-read storage before the previous write had finished. Fixed by loading the data once per session and writing back a single updated reference, instead of re-fetching on every action.
-- **Building UI without a framework**: every overlay, list, and form is constructed with `document.createElement` and manual event listeners. It's more verbose than JSX, but it forced a much closer understanding of what a framework normally abstracts away.
-- **Safe rendering**: note text is rendered with `textContent` rather than `innerHTML`, so anything typed into a note is displayed as text and never executed as HTML.
+- **Content scripts live in their own world:** a content script runs separately from both the YouTube page and the extension popup. Getting notes to control the YouTube player meant understanding this boundary early.
+- **Async saves can overwrite each other:** an early version of revision mode lost data when I clicked quickly, because each click re-read storage before the previous save had finished. I fixed it by loading the data once per session and writing back a single updated copy.
+- **Building UI without a framework:** every overlay, list and form is built with `document.createElement`. It's more code than React, but it showed me what a framework normally hides.
+- **Never trust displayed text:** notes are shown with `textContent`, not `innerHTML`, so anything typed into a note is displayed as text and never runs as code.
+- **AI output needs checking:** asking the model for JSON isn't enough. Every suggestion is validated and reviewed by the student before it becomes a flashcard.
 
-## 🗺️ Possible next steps
+## 🗺️ What's next
 
-- Inline editing of existing notes (currently delete-and-recreate only)
-- Pull the video transcript so AI can suggest notes for parts you skipped
-- A daily "due across all videos" review session instead of per video
+- Edit existing notes (right now you delete and re-create)
+- Use the video transcript so AI can suggest notes for parts you skipped
+- One daily review session across all videos, not just the current one
 
 ## 👤 Author
 
-Built by Pratiksha Boro, IIT Kharagpur
+Built by **Pratiksha Boro**, IIT Kharagpur
