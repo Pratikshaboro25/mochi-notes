@@ -1,8 +1,8 @@
 {
     "manifest_version": 3,
     "name": "Mochi Notes",
-    "version": "0.3.0",
-    "description": "Timestamped notes, AI-suggested flashcards and spaced-repetition review for YouTube videos.",
+    "version": "0.4.0",
+    "description": "Timestamped notes, AI-drafted flashcards you approve, and spaced-repetition review for YouTube lectures.",
     "permissions": ["storage"],
     "host_permissions": [
         "https://generativelanguage.googleapis.com/*",
@@ -12,12 +12,31 @@
         "service_worker": "background.js"
     },
     "action": {
-        "default_popup": "popup.html"
+        "default_popup": "popup.html",
+        "default_title": "Mochi Notes"
+    },
+    "icons": {
+        "16": "icons/icon16.png",
+        "48": "icons/icon48.png",
+        "128": "icons/icon128.png"
     },
     "content_scripts": [
         {
             "matches": ["https://www.youtube.com/*"],
-            "js": ["content.js"]
+            "js": [
+                "lib/similarity.js",
+                "lib/srs.js",
+                "lib/gamification.js",
+                "lib/quickcards.js",
+                "lib/ai.js",
+                "lib/store.js",
+                "ui/host.js",
+                "content.js"
+            ],
+            "run_at": "document_idle"
         }
-    ]
+    ],
+    "content_security_policy": {
+        "extension_pages": "script-src 'self'; object-src 'self'"
+    }
 }

@@ -1,0 +1,15 @@
+{
+  "name": "mochi-notes",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Chrome extension: timestamped YouTube notes, AI-drafted flashcards you approve, spaced repetition.",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "playwright test",
+    "eval:duplicates": "node eval/duplicates.js",
+    "eval:ai": "node eval/ai-eval.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

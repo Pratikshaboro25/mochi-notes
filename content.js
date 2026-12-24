@@ -1,15 +1,16 @@
-// Mochi Notes: content script
-// Runs on YouTube. Captures timestamped notes, manages flashcards with spaced
-// repetition, and builds all of the on-page interface.
+// Mochi Notes: content script (the on-page interface)
+// Runs on YouTube watch pages and in the browser demo. Builds the study panel, notes, flashcards,
+// review sessions, AI suggestions and summaries with plain DOM code (no framework).
+// Logic that doesn't need the page lives in lib/ (spaced repetition, TF-IDF duplicates,
+// AI prompts and validation, XP rules, storage) so it can be unit-tested.
 
 // ---------- Styles ----------
-// All styles live in one stylesheet with "ytn-" prefixed class names, so they
-// don't clash with YouTube's own CSS. Sizes are in px because YouTube sets the
-// root font size to 10px, which would shrink anything sized in rem.
+// All styles live in one stylesheet with "ytn-" prefixed class names, so they don't clash with
+// YouTube's CSS. Sizes are in px because YouTube sets the root font size to 10px.
 const STYLES = `
 .ytn-root, .ytn-root * { box-sizing: border-box; }
 .ytn-root {
-    --ytn-paper: #fbf8f3; --ytn-paper-2: #f4efe7; --ytn-ink: #4a4453; --ytn-muted: #948c9e; --ytn-line: #e8e1d7;
+    --ytn-paper: #fbf8f3; --ytn-paper-2: #f4efe7; --ytn-ink: #4a4453; --ytn-muted: #716a7c; --ytn-line: #e8e1d7;
     --ytn-lavender: #9d8ccf; --ytn-lavender-soft: #ece7f7;
     --ytn-sage: #7fa877; --ytn-sage-soft: #e2eedd;
     --ytn-peach: #e0896a; --ytn-peach-soft: #fbe4da;
@@ -44,7 +45,7 @@ const STYLES = `
 .ytn-textarea { min-height: 72px; resize: vertical; line-height: 24px; padding-top: 6px;
     background-image: repeating-linear-gradient(transparent 0 23px, #f1ebe2 23px 24px); background-attachment: local; }
 .ytn-textarea:focus, .ytn-input:focus, .ytn-select:focus { border-color: #c9bde8; box-shadow: 0 0 0 4px rgba(157,140,207,0.15); }
-.ytn-textarea::placeholder, .ytn-input::placeholder { color: #b5adbd; font-style: italic; }
+.ytn-textarea::placeholder, .ytn-input::placeholder { color: #8f879a; font-style: italic; }
 .ytn-row { display: flex; gap: 8px; align-items: center; }
 .ytn-select { width: auto; flex: 1; padding: 8px 10px; }
 .ytn-btn {
@@ -57,7 +58,7 @@ const STYLES = `
 .ytn-btn:focus, .ytn-icon-btn:focus, .ytn-time:focus, .ytn-mini:focus { outline: none; }
 .ytn-btn:focus-visible, .ytn-icon-btn:focus-visible, .ytn-time:focus-visible, .ytn-mini:focus-visible { box-shadow: 0 0 0 3px rgba(157,140,207,0.45); }
 .ytn-btn:disabled { opacity: 0.45; cursor: default; transform: none; }
-.ytn-btn-primary { background: linear-gradient(135deg, #b4a5e2, #9a88cc); border-color: transparent; color: #fff; }
+.ytn-btn-primary { background: linear-gradient(135deg, #7a68b6, #7562b0); border-color: transparent; color: #fff; }
 .ytn-btn-ghost { background: none; border-color: transparent; box-shadow: none; color: var(--ytn-muted); }
 .ytn-btn-ghost:hover { background: var(--ytn-paper-2); color: var(--ytn-ink); box-shadow: none; transform: none; }
 .ytn-hint { font-size: 11px; color: var(--ytn-muted); }
@@ -71,11 +72,11 @@ const STYLES = `
 .ytn-note-main { flex: 1; min-width: 0; word-wrap: break-word; }
 .ytn-tag { display: inline-block; margin-top: 5px; font-size: 10.5px; font-weight: 600; padding: 1px 9px; border-radius: 999px; text-transform: lowercase; }
 .ytn-tag::before { margin-right: 3px; }
-.ytn-tag-important { background: var(--ytn-peach-soft); color: #b5603f; }
+.ytn-tag-important { background: var(--ytn-peach-soft); color: #9a4a2c; }
 .ytn-tag-important::before { content: "✦"; }
-.ytn-tag-revision { background: var(--ytn-sage-soft); color: #4f7a47; }
+.ytn-tag-revision { background: var(--ytn-sage-soft); color: #3e6836; }
 .ytn-tag-revision::before { content: "↻"; }
-.ytn-tag-doubt { background: var(--ytn-sky-soft); color: #3f6f97; }
+.ytn-tag-doubt { background: var(--ytn-sky-soft); color: #35607f; }
 .ytn-tag-doubt::before { content: "?"; }
 .ytn-note-actions { position: absolute; top: 7px; right: 8px; display: flex; gap: 2px; padding: 2px; background: #fff; border: 1px solid var(--ytn-line); border-radius: 999px; box-shadow: var(--ytn-soft-shadow); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
 .ytn-note:hover .ytn-note-actions { opacity: 1; pointer-events: auto; }
@@ -97,8 +98,8 @@ const STYLES = `
 .ytn-flip { animation: ytn-flip 0.35s ease; }
 .ytn-card-side { font-family: var(--ytn-serif); font-style: italic; font-size: 13px; color: var(--ytn-muted); }
 .ytn-card-text { font-size: 17px; font-weight: 500; color: var(--ytn-ink); }
-.ytn-btn-again { background: var(--ytn-peach-soft); color: #b5603f; border-color: transparent; }
-.ytn-btn-good { background: var(--ytn-sage-soft); color: #4f7a47; border-color: transparent; }
+.ytn-btn-again { background: var(--ytn-peach-soft); color: #9a4a2c; border-color: transparent; }
+.ytn-btn-good { background: var(--ytn-sage-soft); color: #3e6836; border-color: transparent; }
 .ytn-suggestion { display: flex; gap: 12px; padding: 14px; background: #fff; border: 1px solid var(--ytn-line); border-radius: 18px; cursor: pointer; transition: box-shadow 0.2s, border-color 0.2s; }
 .ytn-suggestion:hover { box-shadow: var(--ytn-soft-shadow); }
 .ytn-suggestion:has(input:checked) { border-color: #cfc4ec; }
@@ -130,180 +131,246 @@ const STYLES = `
 @keyframes ytn-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @keyframes ytn-hop { 0% { transform: translateY(0) scale(1); } 35% { transform: translateY(-10px) scale(1.05, 0.95); } 70% { transform: translateY(0) scale(0.97, 1.03); } 100% { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .ytn-root *, .ytn-toast { animation: none !important; transition: none !important; } }
+/* ---- v0.4 additions: tabs, chips, editable suggestions, progress, accessibility ---- */
+.ytn-panel { width: 340px; }
+@media (max-width: 760px) { .ytn-panel { width: calc(100vw - 24px); right: 12px; top: auto; bottom: 12px; max-height: 70vh; } }
+.ytn-tabs { display: flex; gap: 4px; padding: 4px; background: var(--ytn-paper-2); border-radius: 999px; }
+.ytn-tab { flex: 1; border: none; background: none; font: inherit; font-weight: 600; font-size: 12px; color: var(--ytn-muted); padding: 6px 8px; border-radius: 999px; cursor: pointer; }
+.ytn-tab[aria-selected="true"] { background: #fff; color: #5a4f6e; box-shadow: var(--ytn-soft-shadow); }
+.ytn-tab:focus-visible { outline: 2px solid #9d8ccf; outline-offset: 1px; }
+.ytn-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.ytn-list { max-height: 260px; }
+.ytn-note { flex-wrap: wrap; }
+.ytn-note-actions { position: static; opacity: 1; pointer-events: auto; box-shadow: none; border: none; background: none; padding: 0; margin-left: auto; flex-basis: 100%; justify-content: flex-end; margin-top: -2px; }
+.ytn-note .ytn-mini { color: var(--ytn-muted); }
+.ytn-note:hover .ytn-mini, .ytn-note:focus-within .ytn-mini { color: var(--ytn-muted); }
+.ytn-chip { display: inline-block; margin: 5px 4px 0 0; font-size: 10.5px; font-weight: 600; padding: 1px 9px; border-radius: 999px; background: var(--ytn-paper-2); color: #625b6e; }
+.ytn-chip-topic { background: #f3eefc; color: #6d5ca8; }
+.ytn-chip-ai { background: var(--ytn-lavender-soft); color: #6d5ca8; }
+.ytn-chip-quick, .ytn-chip-sample { background: var(--ytn-sky-soft); color: #35607f; }
+.ytn-chip-due, .ytn-chip-new { background: var(--ytn-peach-soft); color: #9a4a2c; }
+.ytn-chip-mastered { background: var(--ytn-sage-soft); color: #3e6836; }
+.ytn-chip-struggling { background: #fde8e4; color: #9a3a2d; }
+.ytn-card-item { padding: 10px 12px; background: #fff; border: 1px solid var(--ytn-line); border-radius: 16px; }
+.ytn-card-item .ytn-q { font-weight: 600; }
+.ytn-warn { margin-top: 6px; font-size: 11.5px; line-height: 1.4; padding: 6px 10px; border-radius: 12px; background: #fff6e6; color: #8a5a14; }
+.ytn-info { margin-top: 6px; font-size: 11.5px; line-height: 1.4; padding: 6px 10px; border-radius: 12px; background: var(--ytn-sky-soft); color: #35607f; }
+.ytn-banner { font-size: 12px; line-height: 1.45; padding: 8px 12px; border-radius: 14px; background: var(--ytn-lavender-soft); color: #5a4f6e; }
+.ytn-banner-demo { background: var(--ytn-sky-soft); color: #2f5e85; }
+.ytn-suggestion { flex-direction: column; gap: 8px; cursor: default; }
+.ytn-suggestion-top { display: flex; gap: 10px; align-items: flex-start; }
+.ytn-suggestion .ytn-textarea { min-height: 44px; font-size: 13px; }
+.ytn-suggestion.ytn-off { opacity: 0.55; }
+.ytn-quote { font-size: 11.5px; color: var(--ytn-muted); border-left: 3px solid var(--ytn-line); padding-left: 8px; }
+.ytn-field-label { font-size: 11px; font-weight: 600; color: var(--ytn-muted); margin: 2px 0 3px; }
+.ytn-ai-block { padding: 12px; background: #fff; border: 1px solid #e3dcf4; border-radius: 16px; }
+.ytn-ai-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: #6d5ca8; }
+.ytn-ai-block h4 { margin: 10px 0 4px; font-family: var(--ytn-serif); font-style: italic; font-weight: normal; font-size: 13px; color: #5a4f6e; }
+.ytn-ai-block ul { margin: 0; padding-left: 18px; }
+.ytn-ai-block li { margin: 2px 0; }
+.ytn-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ytn-stat { background: #fff; border: 1px solid var(--ytn-line); border-radius: 14px; padding: 8px 10px; }
+.ytn-stat b { display: block; font-size: 17px; }
+.ytn-stat span { font-size: 11px; color: var(--ytn-muted); }
+.ytn-table { width: 100%; border-collapse: collapse; font-size: 12px; background: #fff; border-radius: 12px; overflow: hidden; }
+.ytn-table th, .ytn-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--ytn-line); }
+.ytn-table th { font-weight: 600; color: var(--ytn-muted); background: var(--ytn-paper-2); }
+.ytn-table td.ytn-num, .ytn-table th.ytn-num { text-align: right; font-variant-numeric: tabular-nums; }
+.ytn-bars { display: flex; align-items: flex-end; gap: 3px; height: 60px; padding: 6px 4px 0; background: #fff; border: 1px solid var(--ytn-line); border-radius: 12px; }
+.ytn-bars > div { flex: 1; background: linear-gradient(180deg, #b4a5e2, #9a88cc); border-radius: 4px 4px 0 0; min-height: 1px; }
+.ytn-bars > div.ytn-zero { background: var(--ytn-line); }
+.ytn-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ytn-modal { width: 480px; max-height: 86vh; }
+.ytn-modal-wide { width: 560px; }
+.ytn-check { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; }
+.ytn-check input { margin-top: 3px; accent-color: #9a88cc; }
+.ytn-done { text-align: center; padding: 10px 0; }
+.ytn-done b { font-family: var(--ytn-serif); font-style: italic; font-weight: normal; font-size: 22px; color: #5a4f6e; display: block; margin-bottom: 4px; }
+.ytn-link { background: none; border: none; padding: 0; font: inherit; color: #6d5ca8; text-decoration: underline; cursor: pointer; }
+.ytn-select-sm { width: auto; padding: 4px 8px; font-size: 12px; border-radius: 10px; }
 `;
 
-function injectStyles(){
+function injectStyles() {
     if (document.getElementById("ytn-styles")) return;
     const style = document.createElement("style");
     style.id = "ytn-styles";
     style.textContent = STYLES;
-    document.head.appendChild(style);
+    (document.head || document.documentElement).appendChild(style);
 }
 
-// Small helper to create an element with a class and text in one line.
-function el(tag, className, text){
+// ---------- Small helpers ----------
+const Host = window.MochiHost;
+const SRS = window.MochiSRS;
+const Game = window.MochiGame;
+const AIlib = window.MochiAI;
+const Sim = window.MochiSimilarity;
+const Quick = window.MochiQuick;
+// The browser demo supplies its own stand-in (MochiChrome) so it never touches real extension data.
+const ext = window.MochiChrome || chrome;
+// Changes are sent to the one store in the background worker, so tabs can't overwrite each
+// other; reads come straight from storage.
+const store = window.MochiStore.createClient(msg => ext.runtime.sendMessage(msg));
+const readStore = keys => ext.storage.local.get(keys);
+const IS_DEMO = Boolean(window.MochiDemo);
+const CONSENT_VERSION = 1;
+const PROVIDER_NAMES = { gemini: "Google Gemini", openai: "OpenAI", demo: "demo samples" };
+const SOURCE_LABELS = { ai: "AI", quick: "quick card", manual: "yours", sample: "sample" };
+const TAGS = [["none", "No tag"], ["important", "Important"], ["revision", "Revision"], ["doubt", "Doubt"]];
+
+// Creates an element with a class and text. Text is always set with textContent,
+// so anything a student types (or an AI returns) is shown as text and never runs as HTML.
+function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
+    if (text !== undefined && text !== null) node.textContent = text;
     return node;
 }
 
-// A short message at the bottom of the screen, used instead of alert().
-function showToast(message){
-    document.querySelectorAll(".ytn-toast").forEach(t => t.remove());
-    const toast = el("div", "ytn-toast", message);
-    document.body.appendChild(toast);
-    setTimeout(() => toast.remove(), 2600);
+function button(label, className = "ytn-btn", onClick, attrs = {}) {
+    const b = el("button", className, label);
+    b.type = "button";
+    Object.entries(attrs).forEach(([k, v]) => b.setAttribute(k, v));
+    if (onClick) b.addEventListener("click", onClick);
+    return b;
 }
 
-// Shared modal: title bar, scrollable body, optional footer.
-// Closes on the × button, on Escape, or on a click outside the modal.
-function createModal(title){
+function textarea(value, placeholder, label) {
+    const t = el("textarea", "ytn-textarea");
+    t.value = value || "";
+    if (placeholder) t.placeholder = placeholder;
+    if (label) t.setAttribute("aria-label", label);
+    return t;
+}
+
+function plural(n, word, many) {
+    return `${n} ${n === 1 ? word : (many || `${word}s`)}`;
+}
+
+function showToast(message) {
+    document.querySelectorAll(".ytn-toast").forEach(t => t.remove());
+    const toast = el("div", "ytn-toast", message);
+    toast.setAttribute("role", "status");
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 2800);
+}
+
+function formatTime(totalSeconds) {
+    const s = Math.max(0, Math.floor(totalSeconds || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = String(s % 60).padStart(2, "0");
+    return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+}
+
+function formatDate(ms) {
+    return new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
+function pct(x) {
+    return x === null || x === undefined ? "–" : `${Math.round(x * 100)}%`;
+}
+
+// ---------- Modal ----------
+// Title bar, scrollable body, optional footer. Closes on ×, Escape or a click outside.
+// Focus moves into the dialog, Tab stays inside it, and focus returns where it was on close.
+function createModal(title, options = {}) {
+    const previousFocus = document.activeElement;
     const overlay = el("div", "ytn-root ytn-overlay");
-    const modal = el("div", "ytn-modal");
+    const modal = el("div", `ytn-modal${options.wide ? " ytn-modal-wide" : ""}`);
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    const titleId = `ytn-title-${Math.random().toString(36).slice(2)}`;
+    modal.setAttribute("aria-labelledby", titleId);
     const head = el("div", "ytn-modal-head");
-    const closeBtn = el("button", "ytn-icon-btn", "×");
-    closeBtn.title = "Close (Esc)";
-    head.appendChild(el("div", "ytn-modal-title", title));
-    head.appendChild(closeBtn);
+    const titleEl = el("div", "ytn-modal-title", title);
+    titleEl.id = titleId;
+    const closeBtn = button("×", "ytn-icon-btn", null, { "aria-label": "Close dialog", title: "Close (Esc)" });
+    head.append(titleEl, closeBtn);
     const body = el("div", "ytn-modal-body");
     const foot = el("div", "ytn-modal-foot");
-    modal.appendChild(head);
-    modal.appendChild(body);
+    modal.append(head, body);
     overlay.appendChild(modal);
     document.body.appendChild(overlay);
 
     const closeHandlers = [];
-    function close(){
+    let closed = false;
+    function close() {
+        if (closed) return;
+        closed = true;
         window.removeEventListener("keydown", onKey, true);
         overlay.remove();
         closeHandlers.forEach(fn => fn());
+        if (previousFocus && previousFocus.focus) previousFocus.focus();
     }
-    function onKey(e){
-        if (e.key === "Escape") { e.stopPropagation(); close(); }
+    function onKey(e) {
+        if (e.key === "Escape") { e.stopPropagation(); close(); return; }
+        if (e.key === "Tab") {
+            const items = [...modal.querySelectorAll("button, textarea, input, select, [tabindex='0']")].filter(x => !x.disabled && x.offsetParent !== null);
+            if (items.length === 0) return;
+            const first = items[0], last = items[items.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
     }
     window.addEventListener("keydown", onKey, true);
+    // Keys pressed inside the dialog stop here, so YouTube's shortcuts (k, j, l, f...) don't fire.
+    overlay.addEventListener("keydown", e => e.stopPropagation());
     closeBtn.addEventListener("click", close);
-    overlay.addEventListener("click", e => { if (e.target === overlay) close(); });
+    overlay.addEventListener("mousedown", e => { if (e.target === overlay) close(); });
+    setTimeout(() => (modal.querySelector("textarea, input, .ytn-btn-primary") || closeBtn).focus(), 30);
 
     return {
-        body,
-        close,
+        modal, body, close,
+        isClosed: () => closed,
+        setTitle: t => { titleEl.textContent = t; },
         onClose: fn => closeHandlers.push(fn),
-        addFooter(){ modal.appendChild(foot); return foot; }
+        footer() { if (!foot.parentNode) modal.appendChild(foot); foot.textContent = ""; return foot; },
+        clearFooter() { foot.remove(); }
     };
 }
 
-// ---------- Video helpers ----------
-let sortMode = "timestamp";
-
-function getVideoId(){
-    const params = new URLSearchParams(location.search);
-    return params.get("v");
+function confirmDialog(title, message, confirmLabel = "Delete") {
+    return new Promise(resolve => {
+        const m = createModal(title);
+        m.body.appendChild(el("div", null, message));
+        const foot = m.footer();
+        let answered = false;
+        foot.append(
+            button("Cancel", "ytn-btn ytn-btn-ghost", () => { answered = true; m.close(); resolve(false); }),
+            button(confirmLabel, "ytn-btn ytn-btn-primary", () => { answered = true; m.close(); resolve(true); })
+        );
+        m.onClose(() => { if (!answered) resolve(false); });
+    });
 }
 
-function getVideoTitle(){
-    const raw = document.title || "Untitled video";
-    return raw.replace(/^\(\d+\)\s*/, "").replace(/ - YouTube$/, "");
+// ---------- Data access ----------
+async function getData() {
+    const { notes = [], flashcards = [], reviewLog = [], summaries = {} } = await readStore(["notes", "flashcards", "reviewLog", "summaries"]);
+    return { notes, flashcards, reviewLog, summaries };
 }
 
-function formatTime(totalSeconds){
-    const s = Math.floor(totalSeconds);
-    const minutes = Math.floor(s / 60);
-    const seconds = s % 60;
-    return `${minutes}:${String(seconds).padStart(2, "0")}`;
-}
-
-function seekTo(seconds){
-    const video = document.querySelector("video");
-    if (video) {
-        video.currentTime = seconds;
-    }
-}
-
-function openVideoAt(videoId, seconds){
-    window.open(`https://www.youtube.com/watch?v=${videoId}&t=${seconds}s`, "_blank");
-}
-
-// ---------- Spaced repetition (Leitner boxes) ----------
-// Every flashcard sits in a box from 1 to 5. Knowing a card moves it up one box,
-// missing it sends it back to box 1. Higher boxes wait longer before coming back.
-const DAY_MS = 24 * 60 * 60 * 1000;
-const BOX_INTERVAL_DAYS = { 1: 1, 2: 2, 3: 4, 4: 8, 5: 16 };
-
-function isDue(card){
-    return (card.nextReview || 0) <= Date.now(); // cards from before v2 have no date, so they count as due
-}
-
-function scheduleCard(card, known){
-    const currentBox = card.box || 1;
-    const box = known ? Math.min(currentBox + 1, 5) : 1;
+async function videoData() {
+    const data = await getData();
+    const id = Host.getVideoId();
     return {
-        ...card,
-        status: known ? "known" : "unknown",
-        box: box,
-        lastReviewed: Date.now(),
-        nextReview: Date.now() + BOX_INTERVAL_DAYS[box] * DAY_MS
+        ...data,
+        videoNotes: data.notes.filter(n => n.videoId === id),
+        videoCards: data.flashcards.filter(c => c.videoId === id),
+        summary: data.summaries[id] || null
     };
+}
+
+function topicsFrom(notes) {
+    return [...new Set(notes.map(n => (n.topic || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 }
 
 // ---------- Study pet (Mochi) ----------
-// A small habit loop: studying earns XP, XP grows the sprout on Mochi's head,
-// a daily streak rewards coming back, and Mochi's mood reflects whether
-// flashcards are piling up. Stored as one object: { xp, streak, lastStudyDay }.
+// XP rules live in lib/gamification.js. Mochi's art is fixed SVG built from constants
+// (no user text), so it is the one place innerHTML is used.
 const PET_NAME = "Mochi";
-const PET_STAGES = [
-    { minXp: 0,   name: "tiny sprout" },
-    { minXp: 20,  name: "little sprout" },
-    { minXp: 60,  name: "leafy" },
-    { minXp: 150, name: "budding" },
-    { minXp: 300, name: "full bloom" }
-];
-const XP = { note: 2, review: 1, knownBonus: 1 };
 let lastDueCount = 0;
 
-function dayKey(date){
-    return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
-}
-
-function stageIndex(xp){
-    let index = 0;
-    PET_STAGES.forEach((stage, i) => { if (xp >= stage.minXp) index = i; });
-    return index;
-}
-
-async function getPet(){
-    const { pet } = await chrome.storage.local.get("pet");
-    return pet || { xp: 0, streak: 0, lastStudyDay: null };
-}
-
-// A streak only counts if the last study day was today or yesterday.
-function currentStreak(pet){
-    const today = dayKey(new Date());
-    const yesterday = dayKey(new Date(Date.now() - DAY_MS));
-    return (pet.lastStudyDay === today || pet.lastStudyDay === yesterday) ? pet.streak : 0;
-}
-
-function petMood(pet){
-    if (pet.lastStudyDay === dayKey(new Date())) return "happy";
-    if (lastDueCount > 0) return "sleepy";
-    return "calm";
-}
-
-function petMessage(pet, mood){
-    if (pet.xp === 0) return `Hi! I'm ${PET_NAME}. I grow a little every time you study ✿`;
-    const lines = {
-        happy: ["You studied today. I'm so proud of you ✿", "My leaves feel bigger already", "Another little note for our garden"],
-        sleepy: [`${lastDueCount} card${lastDueCount === 1 ? " is" : "s are"} waiting… shall we? ☾`, "I get sleepy when cards pile up", "Just one quick review? For me?"],
-        calm: ["Pause at a moment worth remembering", "Ready when you are ✧", "Notes help me grow"]
-    };
-    const options = lines[mood];
-    return options[Math.floor(Math.random() * options.length)];
-}
-
-// Mochi is drawn as inline SVG. Only fixed shapes go into this string (no user text),
-// so building it with innerHTML is safe. The sprout grows with the stage, the eyes follow the mood.
-function petSvg(stage, mood){
+function petSvg(stage, mood) {
     const sprouts = [
         `<path d="M50 30 Q50 22 50 18" stroke="#7fa877" stroke-width="3" fill="none" stroke-linecap="round"/>`,
         `<path d="M50 30 Q50 20 50 14" stroke="#7fa877" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="57" cy="15" rx="7" ry="4" fill="#a8c99f" transform="rotate(-25 57 15)"/>`,
@@ -332,11 +399,24 @@ function petSvg(stage, mood){
     </svg>`;
 }
 
-function createPetCard(){
+function petMessage(pet, mood) {
+    if (!pet.xp) return `Hi! I'm ${PET_NAME}. I grow when you take notes and review cards that are due ✿`;
+    const lines = {
+        happy: ["You studied today. I'm so proud of you ✿", "My leaves feel bigger already", "Little and often is how we grow"],
+        sleepy: [`${plural(lastDueCount, "card")} ${lastDueCount === 1 ? "is" : "are"} waiting… shall we? ☾`, "I get sleepy when cards pile up", "Just one quick review? For me?"],
+        calm: ["Pause at a moment worth remembering", "Ready when you are ✧", "Notes help me grow"]
+    };
+    const options = lines[mood];
+    return options[Math.floor(Math.random() * options.length)];
+}
+
+function createPetCard() {
     const card = el("div", "ytn-pet");
     const art = el("div", "ytn-pet-art");
     art.id = "ytn-pet-art";
-    art.title = `Say hi to ${PET_NAME}`;
+    art.setAttribute("role", "button");
+    art.setAttribute("tabindex", "0");
+    art.setAttribute("aria-label", `Say hi to ${PET_NAME}`);
     const info = el("div", "ytn-pet-info");
     const nameRow = el("div", "ytn-pet-name");
     nameRow.appendChild(el("b", null, PET_NAME));
@@ -345,6 +425,7 @@ function createPetCard(){
     nameRow.appendChild(stage);
     const bubble = el("div", "ytn-bubble");
     bubble.id = "ytn-pet-bubble";
+    bubble.setAttribute("aria-live", "polite");
     const xpBar = el("div", "ytn-xp");
     const xpFill = el("div");
     xpFill.id = "ytn-pet-xp";
@@ -354,923 +435,1243 @@ function createPetCard(){
     xpText.id = "ytn-pet-xp-text";
     const streakText = el("span");
     streakText.id = "ytn-pet-streak";
-    meta.appendChild(xpText);
-    meta.appendChild(streakText);
-    info.appendChild(nameRow);
-    info.appendChild(bubble);
-    info.appendChild(xpBar);
-    info.appendChild(meta);
-    card.appendChild(art);
-    card.appendChild(info);
-
-    // Clicking Mochi makes it hop and say something new.
-    art.addEventListener("click", async () => {
-        renderPet(await getPet(), { hop: true });
-    });
+    meta.append(xpText, streakText);
+    info.append(nameRow, bubble, xpBar, meta);
+    card.append(art, info);
+    const sayHi = async () => renderPet(null, { hop: true });
+    art.addEventListener("click", sayHi);
+    art.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sayHi(); } });
     return card;
 }
 
-function hop(art){
-    art.classList.remove("ytn-hop");
-    void art.offsetWidth; // restarts the CSS animation
-    art.classList.add("ytn-hop");
-}
-
-async function renderPet(pet, options = {}){
-    if (!pet) pet = await getPet();
+async function renderPet(pet, options = {}) {
+    if (!pet) pet = (await readStore("pet")).pet || Game.emptyPet();
     const art = document.getElementById("ytn-pet-art");
     if (!art) return;
-    const index = stageIndex(pet.xp);
-    const mood = petMood(pet);
+    const now = Date.now();
+    const index = Game.stageIndex(pet.xp || 0);
+    const mood = Game.mood(pet, lastDueCount, now);
     art.innerHTML = petSvg(index, mood);
-    document.getElementById("ytn-pet-stage").textContent = `· ${PET_STAGES[index].name}`;
+    document.getElementById("ytn-pet-stage").textContent = `· ${Game.STAGES[index].name}`;
     document.getElementById("ytn-pet-bubble").textContent = options.message || petMessage(pet, mood);
-
-    const next = PET_STAGES[index + 1];
+    const next = Game.STAGES[index + 1];
     const fill = document.getElementById("ytn-pet-xp");
     const xpText = document.getElementById("ytn-pet-xp-text");
     if (next) {
-        const progress = (pet.xp - PET_STAGES[index].minXp) / (next.minXp - PET_STAGES[index].minXp);
+        const progress = ((pet.xp || 0) - Game.STAGES[index].minXp) / (next.minXp - Game.STAGES[index].minXp);
         fill.style.width = `${Math.round(progress * 100)}%`;
-        xpText.textContent = `${pet.xp} / ${next.minXp} xp`;
+        xpText.textContent = `${pet.xp || 0} / ${next.minXp} xp`;
     } else {
         fill.style.width = "100%";
         xpText.textContent = `${pet.xp} xp · grown`;
     }
-    const streak = currentStreak(pet);
-    document.getElementById("ytn-pet-streak").textContent = streak > 0 ? `☀ ${streak} day${streak === 1 ? "" : "s"}` : "no streak yet";
-
-    if (options.hop) hop(art);
+    const streak = Game.currentStreak(pet, now);
+    document.getElementById("ytn-pet-streak").textContent = streak > 0 ? `☀ ${plural(streak, "day")}` : "no streak yet";
+    if (options.hop) {
+        art.classList.remove("ytn-hop");
+        void art.offsetWidth; // restarts the CSS animation
+        art.classList.add("ytn-hop");
+    }
 }
 
-// Called whenever the student does something that counts as studying.
-async function awardXp(amount){
-    const pet = await getPet();
-    const stageBefore = stageIndex(pet.xp);
-    const today = dayKey(new Date());
-    const yesterday = dayKey(new Date(Date.now() - DAY_MS));
-
-    if (pet.lastStudyDay !== today) {
-        pet.streak = pet.lastStudyDay === yesterday ? pet.streak + 1 : 1;
-        pet.lastStudyDay = today;
-    }
-    pet.xp += amount;
-    await chrome.storage.local.set({ pet });
-
-    const stageAfter = stageIndex(pet.xp);
-    if (stageAfter > stageBefore) {
-        renderPet(pet, { hop: true, message: `I grew! I'm ${PET_STAGES[stageAfter].name} now ✿` });
-        showToast(`${PET_NAME} grew into ${PET_STAGES[stageAfter].name}! ✿`);
+// Shows XP that the store has already awarded (it decides XP together with the save itself).
+function showXp(result) {
+    if (!result || result.xp <= 0) return;
+    if (result.grew) {
+        renderPet(result.pet, { hop: true, message: `I grew! I'm ${Game.STAGES[result.stage].name} now ✿` });
+        showToast(`${PET_NAME} grew into ${Game.STAGES[result.stage].name}! ✿`);
     } else {
-        renderPet(pet, { hop: true });
+        renderPet(result.pet, { hop: true });
     }
-}
-
-// ---------- Notes ----------
-async function saveNote(text, tag = "none"){
-    const video = document.querySelector("video");
-    if (!video || !getVideoId()) {
-        showToast("Open a YouTube video to save a note.");
-        return false;
-    }
-    const note = {
-        id: crypto.randomUUID(),
-        videoId: getVideoId(),
-        videoTitle: getVideoTitle(),
-        timestamp: formatTime(video.currentTime),
-        seconds: Math.floor(video.currentTime),
-        text: text,
-        tag: tag,
-        createdAt: Date.now()
-    };
-
-    const result = await chrome.storage.local.get("notes");
-    const notes = result.notes || [];
-    notes.push(note);
-    await chrome.storage.local.set({ notes: notes });
-    return true;
-}
-
-async function getNotesForCurrentVideo(){
-    const result = await chrome.storage.local.get("notes");
-    const allNotes = result.notes || [];
-    const currentVideoId = getVideoId();
-    return allNotes.filter(note => note.videoId === currentVideoId);
-}
-
-async function backfillVideoTitle(){
-    const currentVideoId = getVideoId();
-    const currentTitle = getVideoTitle();
-    const result = await chrome.storage.local.get("notes");
-    const allNotes = result.notes || [];
-
-    let changed = false;
-    const updated = allNotes.map(n => {
-        if (n.videoId === currentVideoId && n.videoTitle !== currentTitle) {
-            changed = true;
-            return { ...n, videoTitle: currentTitle };
-        }
-        return n;
-    });
-
-    if (changed) {
-        await chrome.storage.local.set({ notes: updated });
-    }
-}
-
-async function deleteNote(noteId){
-    const result = await chrome.storage.local.get("notes");
-    const allNotes = result.notes || [];
-    const updatedNotes = allNotes.filter(note => note.id !== noteId);
-    await chrome.storage.local.set({ notes: updatedNotes });
-    renderNotes();
-}
-
-// Builds "timestamp + text + tag" for a note. Uses textContent everywhere,
-// so anything typed into a note is shown as text and never runs as HTML.
-function makeNoteMain(note){
-    const main = el("div", "ytn-note-main");
-    main.appendChild(el("div", null, note.text));
-    if (note.tag && note.tag !== "none") {
-        main.appendChild(el("span", `ytn-tag ytn-tag-${note.tag}`, note.tag));
-    }
-    return main;
 }
 
 // ---------- Side panel ----------
-function createNoteBox(){
-    injectStyles();
+let activeTab = "notes";
+let sortMode = "timestamp";
+let topicFilter = "";
+let searchTerm = "";
+// What the student is typing survives re-draws (another tab, the popup or a sync can trigger one).
+const draft = { text: "", tag: "none", topic: null };
 
+function createPanel() {
+    injectStyles();
     const panel = el("div", "ytn-root ytn-panel");
     panel.id = "yt-notes-box";
+    panel.setAttribute("role", "complementary");
+    panel.setAttribute("aria-label", "Mochi study notes");
 
-    // Header: title, due badge, collapse button
     const header = el("div", "ytn-header");
     const title = el("div", "ytn-title", "✿ study notes");
     const dueBadge = el("span", "ytn-badge");
     dueBadge.id = "ytn-due-badge";
     dueBadge.hidden = true;
-    const collapseBtn = el("button", "ytn-icon-btn", "–");
-    collapseBtn.title = "Collapse";
-    header.appendChild(title);
-    header.appendChild(dueBadge);
-    header.appendChild(collapseBtn);
-
-    function setCollapsed(collapsed){
+    const collapseBtn = button("–", "ytn-icon-btn", null, { "aria-label": "Collapse panel", "aria-expanded": "true" });
+    header.append(title, dueBadge, collapseBtn);
+    function setCollapsed(collapsed) {
         panel.classList.toggle("ytn-collapsed", collapsed);
         collapseBtn.textContent = collapsed ? "+" : "–";
-        collapseBtn.title = collapsed ? "Expand" : "Collapse";
-        chrome.storage.local.set({ panelCollapsed: collapsed });
+        collapseBtn.setAttribute("aria-label", collapsed ? "Expand panel" : "Collapse panel");
+        collapseBtn.setAttribute("aria-expanded", String(!collapsed));
+        ext.storage.local.set({ panelCollapsed: collapsed });
     }
     collapseBtn.addEventListener("click", () => setCollapsed(!panel.classList.contains("ytn-collapsed")));
-    chrome.storage.local.get("panelCollapsed").then(r => {
-        if (r.panelCollapsed) setCollapsed(true);
-    });
+    ext.storage.local.get("panelCollapsed").then(r => { if (r.panelCollapsed) setCollapsed(true); });
 
     const body = el("div", "ytn-body");
+    if (IS_DEMO) body.appendChild(el("div", "ytn-banner ytn-banner-demo", "Demo mode: sample notes and flashcards, stored only in this tab. Nothing is sent to any AI."));
+    body.appendChild(createPetCard());
 
-    // Composer: the note, its tag, and save
-    const composer = el("div");
-    const timeLabel = el("div", "ytn-label", "a little note");
-    const input = el("textarea", "ytn-textarea");
-    input.placeholder = "what's worth remembering here?";
-    const updateTimeLabel = () => {
-        const video = document.querySelector("video");
-        timeLabel.textContent = video ? `a little note at ${formatTime(video.currentTime)}` : "a little note";
-    };
-    input.addEventListener("focus", updateTimeLabel);
-    input.addEventListener("input", updateTimeLabel);
-
-    const composerRow = el("div", "ytn-row");
-    composerRow.style.marginTop = "8px";
-    const tagSelect = el("select", "ytn-select");
-    [["none", "No tag"], ["important", "Important"], ["revision", "Revision"], ["doubt", "Doubt"]].forEach(([value, label]) => {
-        const opt = el("option", null, label);
-        opt.value = value;
-        tagSelect.appendChild(opt);
+    const tabs = el("div", "ytn-tabs");
+    tabs.setAttribute("role", "tablist");
+    const tabPanel = el("div");
+    tabPanel.id = "ytn-tab-panel";
+    tabPanel.setAttribute("role", "tabpanel");
+    [["notes", "Notes"], ["cards", "Cards"], ["summary", "Summary"]].forEach(([key, label]) => {
+        const t = button(label, "ytn-tab", () => { activeTab = key; renderTab(); }, { role: "tab", "data-tab": key, "aria-selected": String(key === activeTab) });
+        tabs.appendChild(t);
     });
-    const saveBtn = el("button", "ytn-btn ytn-btn-primary", "Save note");
+    body.append(tabs, tabPanel);
 
-    async function handleSave(){
-        const text = input.value.trim();
-        if (text === "") return;
-        const saved = await saveNote(text, tagSelect.value);
-        if (saved) {
-            input.value = "";
-            tagSelect.value = "none";
-            updateTimeLabel();
-            renderNotes();
-            awardXp(XP.note);
-        }
-    }
-    saveBtn.addEventListener("click", handleSave);
-    input.addEventListener("keydown", e => {
-        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSave();
-    });
-
-    composerRow.appendChild(tagSelect);
-    composerRow.appendChild(saveBtn);
-    composer.appendChild(timeLabel);
-    composer.appendChild(input);
-    composer.appendChild(composerRow);
-    composer.appendChild(Object.assign(el("div", "ytn-hint", "Ctrl/Cmd + Enter to save"), { style: "margin-top:6px" }));
-
-    // Notes list with search and sort
-    const notesSection = el("div");
-    const notesHead = el("div", "ytn-row");
-    notesHead.style.marginBottom = "8px";
-    const searchBox = el("input", "ytn-input");
-    searchBox.id = "ytn-search";
-    searchBox.placeholder = "Search notes";
-    searchBox.addEventListener("input", () => renderNotes());
-    const sortBtn = el("button", "ytn-btn ytn-btn-ghost", "By time");
-    sortBtn.title = "Toggle sort order";
-    sortBtn.addEventListener("click", () => {
-        sortMode = sortMode === "timestamp" ? "created" : "timestamp";
-        sortBtn.textContent = sortMode === "timestamp" ? "By time" : "Newest";
-        renderNotes();
-    });
-    notesHead.appendChild(searchBox);
-    notesHead.appendChild(sortBtn);
-    const list = el("div", "ytn-list");
-    list.id = "yt-notes-list";
-    notesSection.appendChild(notesHead);
-    notesSection.appendChild(list);
-
-    // Study actions: kept in a footer outside the scrolling area, so they're always visible
     const footer = el("div", "ytn-panel-foot");
     const actions = el("div", "ytn-grid");
-    footer.appendChild(actions);
-    const aiBtn = el("button", "ytn-btn ytn-btn-primary", "✧ AI flashcards");
-    aiBtn.addEventListener("click", openAiGenerator);
-    const reviewBtn = el("button", "ytn-btn", "Review cards");
+    const reviewBtn = button("Review cards", "ytn-btn ytn-btn-primary", () => openReview());
     reviewBtn.id = "yt-review-btn";
-    reviewBtn.addEventListener("click", openReviewMode);
-    const reviseBtn = el("button", "ytn-btn", "Revise notes");
-    reviseBtn.addEventListener("click", openRevisionMode);
-    const libraryBtn = el("button", "ytn-btn", "Library");
-    libraryBtn.addEventListener("click", openAllVideosBrowser);
-    [aiBtn, reviewBtn, reviseBtn, libraryBtn].forEach(b => actions.appendChild(b));
-
-    body.appendChild(createPetCard());
-    body.appendChild(composer);
-    body.appendChild(notesSection);
-    panel.appendChild(header);
-    panel.appendChild(body);
-    panel.appendChild(footer);
+    actions.append(
+        reviewBtn,
+        button("✧ AI flashcards", "ytn-btn", () => openFlashcardGenerator()),
+        button("Progress", "ytn-btn", () => openProgress()),
+        button("Library", "ytn-btn", () => openLibrary())
+    );
+    footer.appendChild(actions);
+    panel.append(header, body, footer);
     document.body.appendChild(panel);
 }
 
-createNoteBox();
-refreshForCurrentPage();
-
-// YouTube is a single-page app: moving to another video doesn't reload the page,
-// so the content script isn't re-run. YouTube fires this event after each navigation.
-document.addEventListener("yt-navigate-finish", refreshForCurrentPage);
-
-function refreshForCurrentPage(){
-    const box = document.getElementById("yt-notes-box");
-    const onVideoPage = location.pathname === "/watch" && getVideoId();
-    if (box) box.style.display = onVideoPage ? "flex" : "none";
-    if (onVideoPage) {
-        renderNotes();
-        backfillVideoTitle();
+async function renderTab() {
+    document.querySelectorAll(".ytn-tab").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === activeTab)));
+    const panel = document.getElementById("ytn-tab-panel");
+    if (!panel) return;
+    const data = await videoData();
+    const focusedId = document.activeElement && panel.contains(document.activeElement) ? document.activeElement.id : null;
+    panel.textContent = "";
+    if (activeTab === "notes") panel.appendChild(renderNotesTab(data));
+    else if (activeTab === "cards") panel.appendChild(renderCardsTab(data));
+    else panel.appendChild(renderSummaryTab(data));
+    if (focusedId) {
+        const again = document.getElementById(focusedId);
+        if (again) { again.focus(); if (again.setSelectionRange && again.value) again.setSelectionRange(again.value.length, again.value.length); }
     }
+    updateDueCount(data);
 }
 
-async function renderNotes(){
-    const list = document.getElementById("yt-notes-list");
-    if (!list) return;
+// ---------- Notes tab ----------
+function renderNotesTab(data) {
+    const wrap = el("div");
+    wrap.style.display = "flex";
+    wrap.style.flexDirection = "column";
+    wrap.style.gap = "14px";
+    wrap.appendChild(renderComposer(data));
 
-    const searchBox = document.getElementById("ytn-search");
-    const searchTerm = searchBox ? searchBox.value : "";
+    const section = el("div");
+    const head = el("div", "ytn-row");
+    head.style.marginBottom = "8px";
+    const search = el("input", "ytn-input");
+    search.id = "ytn-search";
+    search.placeholder = "Search notes";
+    search.value = searchTerm;
+    search.setAttribute("aria-label", "Search notes on this video");
+    const sortBtn = button(sortMode === "timestamp" ? "By time" : "Newest", "ytn-btn ytn-btn-ghost", null, { title: "Change sort order" });
+    head.append(search, sortBtn);
+    section.appendChild(head);
 
-    let notes = await getNotesForCurrentVideo();
-    const totalNotes = notes.length;
-
-    if (searchTerm.trim() !== "") {
-        const term = searchTerm.toLowerCase();
-        notes = notes.filter(note =>
-            note.text.toLowerCase().includes(term) ||
-            (note.tag && note.tag.toLowerCase().includes(term))
-        );
+    const topics = topicsFrom(data.videoNotes);
+    if (data.videoNotes.length) {
+        const row = el("div", "ytn-row");
+        row.style.marginBottom = "8px";
+        row.style.justifyContent = "space-between";
+        if (topics.length) {
+            const filter = el("select", "ytn-select ytn-select-sm");
+            filter.setAttribute("aria-label", "Filter by topic");
+            filter.appendChild(new Option("All topics", ""));
+            topics.forEach(t => filter.appendChild(new Option(t, t)));
+            if (!topics.includes(topicFilter)) topicFilter = "";
+            filter.value = topicFilter;
+            filter.addEventListener("change", () => { topicFilter = filter.value; draw(); });
+            row.appendChild(filter);
+        } else {
+            topicFilter = "";
+            row.appendChild(el("span", "ytn-hint", plural(data.videoNotes.length, "note")));
+        }
+        row.appendChild(button("Revise notes", "ytn-btn ytn-btn-ghost", () => openRevisionMode()));
+        section.appendChild(row);
     }
 
-    notes.sort((a, b) => sortMode === "timestamp" ? a.seconds - b.seconds : b.createdAt - a.createdAt);
+    const list = el("div", "ytn-list");
+    list.id = "yt-notes-list";
+    section.appendChild(list);
+    wrap.appendChild(section);
 
-    const cards = await getFlashcardsForCurrentVideo();
-    const notesWithCard = new Set(cards.map(c => c.noteId));
+    const cardsByNote = new Map();
+    data.videoCards.forEach(c => cardsByNote.set(c.noteId, (cardsByNote.get(c.noteId) || 0) + 1));
 
-    list.textContent = "";
-    if (notes.length === 0) {
-        list.appendChild(el("div", "ytn-empty", totalNotes === 0
-            ? "No notes yet. Pause at a moment worth remembering ✿"
-            : "Nothing matches that search ☁"));
-    }
-
-    notes.forEach(note => {
-        const item = el("div", "ytn-note");
-
-        const time = el("button", "ytn-time", note.timestamp);
-        time.title = "Jump to this moment";
-        time.addEventListener("click", () => seekTo(note.seconds));
-
-        const noteActions = el("div", "ytn-note-actions");
-        const hasCard = notesWithCard.has(note.id);
-        const cardBtn = el("button", hasCard ? "ytn-mini ytn-mini-done" : "ytn-mini", hasCard ? "✓ Card" : "+ Card");
-        cardBtn.title = hasCard ? "Add another flashcard" : "Create a flashcard";
-        cardBtn.addEventListener("click", () => openFlashcardEditor(note, note.text));
-        const deleteBtn = el("button", "ytn-mini", "Delete");
-        deleteBtn.addEventListener("click", () => deleteNote(note.id));
-        noteActions.appendChild(cardBtn);
-        noteActions.appendChild(deleteBtn);
-
-        item.appendChild(time);
-        item.appendChild(makeNoteMain(note));
-        item.appendChild(noteActions);
-        list.appendChild(item);
-    });
-
-    updateDueCount(cards);
-}
-
-async function updateDueCount(cards){
-    if (!cards) cards = await getFlashcardsForCurrentVideo();
-    const due = cards.filter(isDue).length;
-    const moodChanged = (due > 0) !== (lastDueCount > 0);
-    lastDueCount = due;
-    if (moodChanged || !document.getElementById("ytn-pet-bubble")?.textContent) renderPet();
-    const badge = document.getElementById("ytn-due-badge");
-    const reviewBtn = document.getElementById("yt-review-btn");
-    if (badge) {
-        badge.hidden = due === 0;
-        badge.textContent = `${due} due`;
-    }
-    if (reviewBtn) reviewBtn.textContent = due > 0 ? `Review cards (${due})` : "Review cards";
-}
-
-// ---------- Flashcards ----------
-async function saveFlashcard(question, answer, videoId, noteId, source = "manual"){
-    const card = {
-        id: crypto.randomUUID(),
-        videoId: videoId,
-        noteId: noteId,
-        question: question,
-        answer: answer,
-        status: "new",
-        source: source,         // "manual" or "ai"
-        box: 1,
-        nextReview: Date.now(), // a new card is due straight away
-        createdAt: Date.now()
-    };
-
-    const result = await chrome.storage.local.get("flashcards");
-    const cards = result.flashcards || [];
-    cards.push(card);
-    await chrome.storage.local.set({ flashcards: cards });
-}
-
-async function getFlashcardsForCurrentVideo(){
-    const result = await chrome.storage.local.get("flashcards");
-    const allCards = result.flashcards || [];
-    const currentVideoId = getVideoId();
-    return allCards.filter(card => card.videoId === currentVideoId);
-}
-
-function openFlashcardEditor(note, defaultAnswer){
-    const { body, close, addFooter } = createModal("Create flashcard");
-
-    body.appendChild(el("div", "ytn-hint", `From your note at ${note.timestamp}`));
-
-    const qWrap = el("div");
-    qWrap.appendChild(el("div", "ytn-label", "Question"));
-    const qInput = el("textarea", "ytn-textarea");
-    qInput.placeholder = "e.g. Why don't action and reaction forces cancel?";
-    qWrap.appendChild(qInput);
-
-    const aWrap = el("div");
-    aWrap.appendChild(el("div", "ytn-label", "Answer"));
-    const aInput = el("textarea", "ytn-textarea");
-    aInput.value = defaultAnswer || "";
-    aWrap.appendChild(aInput);
-
-    body.appendChild(qWrap);
-    body.appendChild(aWrap);
-
-    const foot = addFooter();
-    const cancelBtn = el("button", "ytn-btn ytn-btn-ghost", "Cancel");
-    const saveBtn = el("button", "ytn-btn ytn-btn-primary", "Save flashcard");
-    foot.appendChild(cancelBtn);
-    foot.appendChild(saveBtn);
-
-    cancelBtn.addEventListener("click", close);
-    saveBtn.addEventListener("click", async () => {
-        const question = qInput.value.trim();
-        const answer = aInput.value.trim();
-        if (question === "" || answer === "") {
-            showToast("Add both a question and an answer.");
+    function draw() {
+        const term = search.value.trim().toLowerCase();
+        let notes = data.videoNotes.filter(n =>
+            (!topicFilter || n.topic === topicFilter) &&
+            (!term || n.text.toLowerCase().includes(term) || (n.tag || "").includes(term) || (n.topic || "").toLowerCase().includes(term)));
+        notes = notes.sort((a, b) => sortMode === "timestamp" ? a.seconds - b.seconds : b.createdAt - a.createdAt);
+        list.textContent = "";
+        if (notes.length === 0) {
+            list.appendChild(el("div", "ytn-empty", data.videoNotes.length === 0
+                ? "No notes yet. Pause at a moment worth remembering and write it in your own words ✿"
+                : "Nothing matches that search ☁"));
             return;
         }
-        await saveFlashcard(question, answer, note.videoId, note.id);
-        close();
-        renderNotes();
-        showToast("Flashcard saved ✧");
+        notes.forEach(note => list.appendChild(noteItem(note, cardsByNote.get(note.id) || 0)));
+    }
+    search.addEventListener("input", () => { searchTerm = search.value; draw(); });
+    sortBtn.addEventListener("click", () => {
+        sortMode = sortMode === "timestamp" ? "created" : "timestamp";
+        sortBtn.textContent = sortMode === "timestamp" ? "By time" : "Newest";
+        draw();
     });
-
-    qInput.focus();
+    draw();
+    return wrap;
 }
 
-async function openReviewMode(){
-    const allCards = await getFlashcardsForCurrentVideo();
-    if (allCards.length === 0) {
-        showToast("No flashcards on this video yet. Create one from a note, or use AI flashcards.");
-        return;
-    }
+function topicInput(value, notes, label = "Topic") {
+    const input = el("input", "ytn-input");
+    input.placeholder = "Topic, e.g. Optics";
+    input.value = value || "";
+    input.maxLength = 60;
+    input.setAttribute("aria-label", label);
+    const listId = "ytn-topic-options";
+    let dl = document.getElementById(listId);
+    if (!dl) { dl = el("datalist"); dl.id = listId; document.body.appendChild(dl); }
+    dl.textContent = "";
+    topicsFrom(notes).forEach(t => dl.appendChild(new Option(t)));
+    input.setAttribute("list", listId);
+    return input;
+}
 
-    // Review only what's due. If nothing is due, allow extra practice on everything.
-    const dueCards = allCards.filter(isDue);
-    const cards = dueCards.length > 0 ? dueCards : allCards;
-    const sessionLabel = dueCards.length > 0 ? "Due today" : "All caught up ☾ extra practice";
+function tagSelect(value) {
+    const select = el("select", "ytn-select");
+    select.setAttribute("aria-label", "Tag");
+    TAGS.forEach(([v, label]) => select.appendChild(new Option(label, v)));
+    select.value = value || "none";
+    return select;
+}
 
-    let index = 0;
-    let showingAnswer = false;
-
-    const { body, close, onClose, addFooter } = createModal("Review flashcards");
-
-    const progress = el("div", "ytn-progress");
-    const progressFill = el("div");
-    progress.appendChild(progressFill);
-    const meta = el("div", "ytn-meta");
-    const metaLeft = el("span");
-    const metaRight = el("span");
-    meta.appendChild(metaLeft);
-    meta.appendChild(metaRight);
-
-    const card = el("div", "ytn-card");
-    const cardSide = el("div", "ytn-card-side");
-    const cardText = el("div", "ytn-card-text");
-    card.appendChild(cardSide);
-    card.appendChild(cardText);
-
-    body.appendChild(progress);
-    body.appendChild(meta);
-    body.appendChild(card);
-    body.appendChild(el("div", "ytn-hint", "Space to flip · 1 = Again · 2 = Got it · ← → to move"));
-
-    const foot = addFooter();
-    foot.style.justifyContent = "space-between";
-    const navWrap = el("div", "ytn-row");
-    const prevBtn = el("button", "ytn-btn ytn-btn-ghost", "←");
-    prevBtn.title = "Previous";
-    const nextBtn = el("button", "ytn-btn ytn-btn-ghost", "→");
-    nextBtn.title = "Next";
-    navWrap.appendChild(prevBtn);
-    navWrap.appendChild(nextBtn);
-    const gradeWrap = el("div", "ytn-row");
-    const unknownBtn = el("button", "ytn-btn ytn-btn-again", "Again");
-    unknownBtn.title = "Didn't know it: back to box 1";
-    const knownBtn = el("button", "ytn-btn ytn-btn-good", "Got it");
-    knownBtn.title = "Knew it: move up a box";
-    gradeWrap.appendChild(unknownBtn);
-    gradeWrap.appendChild(knownBtn);
-    foot.appendChild(navWrap);
-    foot.appendChild(gradeWrap);
-
-    function renderCard(){
-        const current = cards[index];
-        showingAnswer = false;
-        cardSide.textContent = "Question";
-        cardText.textContent = current.question;
-        metaLeft.textContent = `${sessionLabel} · ${index + 1} of ${cards.length}`;
-        metaRight.textContent = `Box ${current.box || 1} of 5`;
-        progressFill.style.width = `${((index + 1) / cards.length) * 100}%`;
-    }
-
-    function flip(){
-        const current = cards[index];
-        showingAnswer = !showingAnswer;
-        card.classList.remove("ytn-flip");
-        void card.offsetWidth; // restarts the CSS animation
-        card.classList.add("ytn-flip");
-        cardSide.textContent = showingAnswer ? "Answer" : "Question";
-        cardText.textContent = showingAnswer ? current.answer : current.question;
-    }
-
-    function move(step){
-        index = (index + step + cards.length) % cards.length;
-        renderCard();
-    }
-
-    async function markStatus(known){
-        const scheduled = scheduleCard(cards[index], known);
-        cards[index] = scheduled;
-        const result = await chrome.storage.local.get("flashcards");
-        const storedCards = result.flashcards || [];
-        const updated = storedCards.map(c => c.id === scheduled.id ? scheduled : c);
-        await chrome.storage.local.set({ flashcards: updated });
-        awardXp(known ? XP.review + XP.knownBonus : XP.review);
-        move(1);
-    }
-
-    card.addEventListener("click", flip);
-    prevBtn.addEventListener("click", () => move(-1));
-    nextBtn.addEventListener("click", () => move(1));
-    knownBtn.addEventListener("click", () => markStatus(true));
-    unknownBtn.addEventListener("click", () => markStatus(false));
-
-    // Keyboard shortcuts. Captured first and stopped, so YouTube's own
-    // shortcuts (space = pause, arrows = seek) don't fire while reviewing.
-    function onKey(e){
-        const handlers = {
-            " ": flip,
-            "1": () => markStatus(false),
-            "2": () => markStatus(true),
-            "ArrowLeft": () => move(-1),
-            "ArrowRight": () => move(1)
-        };
-        if (handlers[e.key]) {
-            e.preventDefault();
-            e.stopPropagation();
-            handlers[e.key]();
+function renderComposer(data) {
+    const composer = el("div");
+    const timeLabel = el("label", "ytn-label", "a little note");
+    timeLabel.setAttribute("for", "ytn-note-input");
+    const input = textarea(draft.text, "what's worth remembering here?");
+    input.id = "ytn-note-input";
+    const updateTimeLabel = () => {
+        timeLabel.textContent = Host.hasPlayer() ? `a little note at ${formatTime(Host.getCurrentTime())}` : "a little note";
+    };
+    input.addEventListener("focus", updateTimeLabel);
+    input.addEventListener("input", updateTimeLabel);
+    const meta = el("div", "ytn-row");
+    meta.style.marginTop = "8px";
+    const tag = tagSelect(draft.tag);
+    tag.style.flex = "0 0 auto";
+    const lastTopic = data.videoNotes.slice().sort((a, b) => b.createdAt - a.createdAt)[0];
+    const topic = topicInput(draft.topic !== null ? draft.topic : (lastTopic ? lastTopic.topic : ""), data.notes);
+    input.addEventListener("input", () => { draft.text = input.value; });
+    tag.addEventListener("change", () => { draft.tag = tag.value; });
+    topic.addEventListener("input", () => { draft.topic = topic.value; });
+    topic.title = "Topic (kept from your last note on this video)";
+    meta.append(topic, tag);
+    const row = el("div", "ytn-row");
+    row.style.marginTop = "8px";
+    row.style.justifyContent = "space-between";
+    const saveBtn = button("Save note", "ytn-btn ytn-btn-primary");
+    let saving = false;
+    async function handleSave() {
+        const text = input.value.trim();
+        if (!text || saving) return;
+        if (!Host.isVideoPage() || !Host.hasPlayer()) { showToast("Open a video to save a note."); return; }
+        saving = true;
+        saveBtn.disabled = true;
+        try {
+            const seconds = Host.getCurrentTime();
+            const saved = await store.addNoteWithXp({ videoId: Host.getVideoId(), videoTitle: Host.getVideoTitle(), timestamp: formatTime(seconds), seconds, text, tag: tag.value, topic: topic.value });
+            input.value = "";
+            tag.value = "none";
+            draft.text = "";
+            draft.tag = "none";
+            await renderTab();
+            document.getElementById("ytn-note-input")?.focus();
+            showXp(saved);
+        } catch (e) {
+            showToast(e.message);
+        } finally {
+            saving = false;
+            saveBtn.disabled = false;
         }
     }
-    window.addEventListener("keydown", onKey, true);
-    onClose(() => {
-        window.removeEventListener("keydown", onKey, true);
-        updateDueCount();
-    });
-
-    renderCard();
+    saveBtn.addEventListener("click", handleSave);
+    [input, topic].forEach(field => field.addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSave(); }));
+    row.append(el("div", "ytn-hint", "Ctrl/Cmd + Enter to save"), saveBtn);
+    composer.append(timeLabel, input, meta, row);
+    return composer;
 }
 
-// ---------- Revision mode ----------
-async function openRevisionMode(){
-    // Loaded once per session and written back as a whole. An earlier version
-    // re-read storage on every click, so rapid clicks overwrote each other's saves.
-    const result = await chrome.storage.local.get("notes");
-    const allNotes = result.notes || [];
-    const notes = allNotes
-        .filter(note => note.videoId === getVideoId())
-        .sort((a, b) => a.seconds - b.seconds);
-    if (notes.length === 0) {
-        showToast("No notes on this video yet.");
+function noteItem(note, cardCount) {
+    const item = el("div", "ytn-note");
+    const time = button(note.timestamp, "ytn-time", () => Host.seekTo(note.seconds), { "aria-label": `Jump to ${note.timestamp}` });
+    const main = el("div", "ytn-note-main");
+    main.appendChild(el("div", null, note.text));
+    if (note.tag && note.tag !== "none") main.appendChild(el("span", `ytn-tag ytn-tag-${note.tag}`, note.tag));
+    if (note.topic) main.appendChild(el("span", "ytn-chip ytn-chip-topic", note.topic));
+    if (cardCount) main.appendChild(el("span", "ytn-chip", plural(cardCount, "card")));
+    const actions = el("div", "ytn-note-actions");
+    actions.append(
+        button("Edit", "ytn-mini", () => openNoteEditor(note), { "aria-label": `Edit note at ${note.timestamp}` }),
+        button("+ Card", "ytn-mini", () => openCardEditor({ note }), { "aria-label": `Make a flashcard from the note at ${note.timestamp}` }),
+        button("Delete", "ytn-mini", () => deleteNoteFlow(note, cardCount), { "aria-label": `Delete note at ${note.timestamp}` })
+    );
+    item.append(time, main, actions);
+    return item;
+}
+
+async function openNoteEditor(note) {
+    const { notes } = await getData();
+    const m = createModal(`Edit note at ${note.timestamp}`);
+    const text = textarea(note.text, "", "Note text");
+    const tag = tagSelect(note.tag);
+    const topic = topicInput(note.topic, notes);
+    const row = el("div", "ytn-row");
+    row.append(tag);
+    m.body.append(el("div", "ytn-field-label", "Note"), text, el("div", "ytn-field-label", "Topic"), topic, el("div", "ytn-field-label", "Tag"), row,
+        el("div", "ytn-hint", "Changing the topic also moves this note's flashcards to that topic."));
+    const foot = m.footer();
+    foot.append(button("Cancel", "ytn-btn ytn-btn-ghost", m.close), button("Save changes", "ytn-btn ytn-btn-primary", async () => {
+        try {
+            await store.updateNote(note.id, { text: text.value, tag: tag.value, topic: topic.value });
+            m.close();
+            renderTab();
+            showToast("Note updated ✿");
+        } catch (e) { showToast(e.message); }
+    }));
+}
+
+async function deleteNoteFlow(note, cardCount) {
+    const msg = cardCount
+        ? `Delete this note and the ${plural(cardCount, "flashcard")} made from it? This can't be undone.`
+        : "Delete this note? This can't be undone.";
+    if (!(await confirmDialog("Delete note", msg))) return;
+    const { removedCards } = await store.deleteNote(note.id);
+    renderTab();
+    showToast(removedCards ? `Note and ${plural(removedCards, "flashcard")} deleted` : "Note deleted");
+}
+
+// ---------- Cards tab ----------
+function cardChips(card, now) {
+    const wrap = el("div");
+    const state = SRS.state(card, now);
+    const stateLabel = { new: "new", due: "due", learning: `box ${card.box || 1} · next ${formatDate(card.nextReview)}`, mastered: "mastered" }[state];
+    wrap.appendChild(el("span", `ytn-chip ytn-chip-${state}`, stateLabel));
+    if (card.lastResult === "again") wrap.appendChild(el("span", "ytn-chip ytn-chip-struggling", "missed last time"));
+    wrap.appendChild(el("span", `ytn-chip ytn-chip-${card.source || "manual"}`, SOURCE_LABELS[card.source] || "yours"));
+    if (card.topic) wrap.appendChild(el("span", "ytn-chip ytn-chip-topic", card.topic));
+    return wrap;
+}
+
+function renderCardsTab(data) {
+    const wrap = el("div");
+    const now = Date.now();
+    const head = el("div", "ytn-section-head");
+    head.appendChild(el("div", "ytn-label", plural(data.videoCards.length, "flashcard") + " on this video"));
+    if (data.videoCards.length > 1) head.appendChild(button("Find duplicates", "ytn-btn ytn-btn-ghost", () => openDuplicateFinder(data.videoCards)));
+    wrap.appendChild(head);
+    const list = el("div", "ytn-list");
+    if (data.videoCards.length === 0) {
+        list.appendChild(el("div", "ytn-empty", "No flashcards yet. Use “+ Card” on a note, or ✧ AI flashcards to draft some from your notes."));
+    }
+    const order = { due: 0, new: 1, learning: 2, mastered: 3 };
+    data.videoCards
+        .slice()
+        .sort((a, b) => order[SRS.state(a, now)] - order[SRS.state(b, now)] || a.createdAt - b.createdAt)
+        .forEach(card => list.appendChild(cardItem(card, now, data)));
+    wrap.appendChild(list);
+    return wrap;
+}
+
+function cardItem(card, now, data) {
+    const item = el("div", "ytn-card-item");
+    item.appendChild(el("div", "ytn-q", card.question));
+    item.appendChild(el("div", "ytn-a", card.answer));
+    item.appendChild(cardChips(card, now));
+    const actions = el("div", "ytn-note-actions");
+    const note = data.notes.find(n => n.id === card.noteId);
+    if (note) actions.appendChild(button(`▸ ${note.timestamp}`, "ytn-mini", () => jumpToNote(note), { "aria-label": `Go to the note at ${note.timestamp}` }));
+    actions.append(
+        button("Edit", "ytn-mini", () => openCardEditor({ card }), { "aria-label": "Edit flashcard" }),
+        button("Delete", "ytn-mini", async () => {
+            if (!(await confirmDialog("Delete flashcard", `Delete “${card.question}”? Its review history stays in your stats.`))) return;
+            await store.deleteCard(card.id);
+            renderTab();
+            showToast("Flashcard deleted");
+        }, { "aria-label": "Delete flashcard" })
+    );
+    item.appendChild(actions);
+    return item;
+}
+
+function jumpToNote(note) {
+    if (note.videoId === Host.getVideoId()) Host.seekTo(note.seconds);
+    else Host.openVideoAt(note.videoId, note.seconds);
+}
+
+// One editor for new and existing cards.
+async function openCardEditor({ note, card }) {
+    const editing = Boolean(card);
+    const m = createModal(editing ? "Edit flashcard" : "Create flashcard");
+    if (note) m.body.appendChild(el("div", "ytn-quote", `From your note at ${note.timestamp}: “${note.text}”`));
+    const q = textarea(editing ? card.question : "", "e.g. Why don't action and reaction forces cancel?", "Question");
+    const a = textarea(editing ? card.answer : (note ? note.text : ""), "", "Answer");
+    m.body.append(el("div", "ytn-field-label", "Question"), q, el("div", "ytn-field-label", "Answer"), a);
+    if (editing && card.reviews) m.body.appendChild(el("div", "ytn-hint", "Editing keeps this card's place in the review schedule."));
+    const foot = m.footer();
+    foot.append(button("Cancel", "ytn-btn ytn-btn-ghost", m.close), button(editing ? "Save changes" : "Save flashcard", "ytn-btn ytn-btn-primary", async () => {
+        try {
+            if (editing) {
+                await store.updateCard(card.id, { question: q.value, answer: a.value });
+            } else {
+                const { flashcards } = await getData();
+                const dup = Sim.findDuplicates([q.value], flashcards.filter(c => c.videoId === note.videoId).map(c => c.question))[0];
+                if (dup && dup.duplicate && !(await confirmDialog("Similar card exists", `This looks like an existing card (${Math.round(dup.score * 100)}% word match): “${dup.matchText}”. Save it anyway?`, "Save anyway"))) return;
+                const { skipped } = await store.addCards([{ videoId: note.videoId, videoTitle: note.videoTitle, noteId: note.id, topic: note.topic, question: q.value, answer: a.value, source: "manual" }], { requireNotes: true });
+                if (skipped) throw new Error("That note was deleted (maybe in another tab), so the card wasn't saved.");
+            }
+            m.close();
+            renderTab();
+            showToast(editing ? "Flashcard updated ✧" : "Flashcard saved ✧");
+        } catch (e) { showToast(e.message); }
+    }));
+    q.focus();
+}
+
+// ---------- Duplicate finder (TF-IDF + cosine) ----------
+function openDuplicateFinder(cards) {
+    const m = createModal("Possible duplicate flashcards", { wide: true });
+    function draw(list) {
+        m.body.textContent = "";
+        const pairs = Sim.duplicatePairs(list.map(c => c.question));
+        m.body.appendChild(el("div", "ytn-hint", `Compares question wording (TF-IDF word weights and cosine similarity). Pairs at ${Math.round(Sim.DEFAULT_THRESHOLD * 100)}% or higher are shown. Wording can match while the meaning differs, so you decide.`));
+        if (pairs.length === 0) { m.body.appendChild(el("div", "ytn-empty", "No likely duplicates on this video ✿")); return; }
+        pairs.forEach(({ i, j, score }) => {
+            const a = list[i], b = list[j];
+            const box = el("div", "ytn-card-item");
+            box.appendChild(el("div", "ytn-hint", `${Math.round(score * 100)}% word match`));
+            [a, b].forEach((c, k) => {
+                const part = el("div");
+                part.style.marginTop = "6px";
+                part.appendChild(el("div", "ytn-q", `${k === 0 ? "A" : "B"}. ${c.question}`));
+                part.appendChild(el("div", "ytn-a", c.answer));
+                box.appendChild(part);
+            });
+            const actions = el("div", "ytn-row");
+            actions.style.marginTop = "8px";
+            actions.style.flexWrap = "wrap";
+            const after = async (msg) => {
+                const { flashcards } = await getData();
+                const next = flashcards.filter(c => c.videoId === a.videoId);
+                draw(next);
+                renderTab();
+                showToast(msg);
+            };
+            actions.append(
+                button("Keep both", "ytn-btn ytn-btn-ghost", () => { box.remove(); }),
+                button("Delete B", "ytn-btn", async () => { await store.deleteCard(b.id); after("Card B deleted"); }),
+                button("Merge into A", "ytn-btn ytn-btn-primary", async () => {
+                    await store.mergeCards(a.id, b.id, { question: a.question, answer: a.answer === b.answer ? a.answer : `${a.answer} / ${b.answer}` });
+                    after("Merged. You can edit the merged answer in the Cards tab.");
+                })
+            );
+            box.appendChild(actions);
+            m.body.appendChild(box);
+        });
+    }
+    draw(cards);
+}
+
+// ---------- Summary tab ----------
+function renderSummaryTab(data) {
+    const wrap = el("div");
+    const s = data.summary;
+    if (!s) {
+        wrap.appendChild(el("div", "ytn-empty", "No summary yet. Mochi can draft a short summary, key concepts, revision questions and gaps to review, using only your notes on this video."));
+        const b = button("✧ Summarise my notes", "ytn-btn ytn-btn-primary", () => runSummary());
+        b.style.marginTop = "10px";
+        b.disabled = data.videoNotes.length === 0;
+        wrap.appendChild(b);
+        return wrap;
+    }
+    const block = el("div", "ytn-ai-block");
+    block.setAttribute("aria-label", "AI-generated summary");
+    const sourceText = s.source === "sample" ? "Sample summary (demo)" : `AI-generated · ${PROVIDER_NAMES[s.provider] || s.provider}${s.model ? ` (${s.model})` : ""}`;
+    block.appendChild(el("div", "ytn-ai-tag", `✧ ${sourceText}`));
+    block.appendChild(el("div", "ytn-hint", `From ${plural(s.noteCount, "note")} on ${formatDate(s.generatedAt)}${s.editedAt ? " · edited by you" : ""}. Check it against your notes.`));
+    const latestNote = Math.max(0, ...data.videoNotes.map(n => n.updatedAt || n.createdAt));
+    if (latestNote > s.generatedAt || data.videoNotes.length !== s.noteCount) {
+        block.appendChild(el("div", "ytn-info", "Your notes changed after this summary was made."));
+    }
+    const p = el("p", null, s.summary.text);
+    p.style.margin = "8px 0 0";
+    block.appendChild(p);
+    const sections = [["keyConcepts", "Key concepts"], ["revisionQuestions", "Questions to revise"], ["reviewTopics", "Needs more review"]];
+    sections.forEach(([key, label]) => {
+        if (!s[key] || s[key].length === 0) return;
+        block.appendChild(el("h4", null, label));
+        const ul = el("ul");
+        s[key].forEach(item => ul.appendChild(el("li", null, item.text)));
+        block.appendChild(ul);
+    });
+    wrap.appendChild(block);
+    const row = el("div", "ytn-row");
+    row.style.marginTop = "10px";
+    row.style.flexWrap = "wrap";
+    row.append(
+        button("Edit", "ytn-btn", () => openSummaryEditor(s)),
+        button("Regenerate", "ytn-btn", async () => {
+            if (s.editedAt && !(await confirmDialog("Replace summary", "Regenerating replaces your edited summary. Continue?", "Regenerate"))) return;
+            runSummary();
+        }),
+        button("Delete", "ytn-btn ytn-btn-ghost", async () => {
+            if (!(await confirmDialog("Delete summary", "Delete this summary? Your notes stay as they are."))) return;
+            await store.deleteSummary(Host.getVideoId());
+            renderTab();
+        })
+    );
+    wrap.appendChild(row);
+    return wrap;
+}
+
+function openSummaryEditor(s) {
+    const m = createModal("Edit summary", { wide: true });
+    m.body.appendChild(el("div", "ytn-hint", "One item per line. Your edits replace the AI text; the summary stays labelled as AI-generated and edited by you."));
+    const summary = textarea(s.summary.text, "", "Summary");
+    const fields = { keyConcepts: "Key concepts", revisionQuestions: "Questions to revise", reviewTopics: "Needs more review" };
+    const inputs = {};
+    m.body.append(el("div", "ytn-field-label", "Summary"), summary);
+    Object.entries(fields).forEach(([key, label]) => {
+        inputs[key] = textarea((s[key] || []).map(i => i.text).join("\n"), "", label);
+        m.body.append(el("div", "ytn-field-label", label), inputs[key]);
+    });
+    m.footer().append(button("Cancel", "ytn-btn ytn-btn-ghost", m.close), button("Save", "ytn-btn ytn-btn-primary", async () => {
+        if (!summary.value.trim()) { showToast("The summary can't be empty."); return; }
+        const lines = (key) => inputs[key].value.split("\n").map(t => t.trim()).filter(Boolean).map(text => {
+            const old = (s[key] || []).find(i => i.text === text);
+            return { text, noteIds: old ? old.noteIds : [] };
+        });
+        await store.saveSummary(Host.getVideoId(), {
+            ...s, summary: { ...s.summary, text: summary.value.trim() },
+            keyConcepts: lines("keyConcepts"), revisionQuestions: lines("revisionQuestions"), reviewTopics: lines("reviewTopics"),
+            editedAt: Date.now()
+        });
+        m.close();
+        renderTab();
+    }));
+}
+
+// ---------- AI requests: consent, loading, errors ----------
+// Asks the background worker for a reply. Before anything is sent, the student must have
+// agreed (once per provider) to send note text and the video title to that provider.
+async function ensureConsent() {
+    if (IS_DEMO) return { ok: true };
+    const settings = await ext.storage.local.get(["geminiApiKey", "openaiApiKey", "providerMode", "aiConsent"]);
+    const keyed = ["gemini", "openai"].filter(p => settings[`${p}ApiKey`]);
+    const mode = settings.providerMode || "auto-gemini";
+    const wanted = mode === "gemini" || mode === "openai" ? keyed.filter(p => p === mode) : keyed;
+    if (wanted.length === 0) return { ok: false, code: "no-key" };
+    const consent = settings.aiConsent && settings.aiConsent.version === CONSENT_VERSION ? settings.aiConsent : { version: CONSENT_VERSION, providers: {} };
+    const missing = wanted.filter(p => !consent.providers[p]);
+    if (missing.length === 0) return { ok: true };
+    const agreed = await new Promise(resolve => {
+        const m = createModal("Before Mochi sends your notes");
+        m.body.appendChild(el("div", null, `To write suggestions, Mochi sends the following to ${missing.map(p => PROVIDER_NAMES[p]).join(" and ")} using your own API key:`));
+        const ul = el("ul");
+        ["The text, timestamp and index of the notes you're asking about (up to 30 notes)", "The video title"].forEach(t => ul.appendChild(el("li", null, t)));
+        m.body.appendChild(ul);
+        m.body.appendChild(el("div", null, "Nothing else: not the video, not notes from other videos, not your browsing. Your notes and flashcards are stored only in this browser."));
+        m.body.appendChild(el("div", "ytn-hint", "The provider handles the request under its own API terms and data policy. You can withdraw this in the Mochi popup at any time."));
+        const check = el("label", "ytn-check");
+        const box = el("input");
+        box.type = "checkbox";
+        check.append(box, el("span", null, "I understand and agree"));
+        m.body.appendChild(check);
+        const foot = m.footer();
+        const go = button("Agree and continue", "ytn-btn ytn-btn-primary");
+        go.disabled = true;
+        box.addEventListener("change", () => { go.disabled = !box.checked; });
+        let done = false;
+        go.addEventListener("click", () => { done = true; m.close(); resolve(true); });
+        foot.append(button("Not now", "ytn-btn ytn-btn-ghost", () => { done = true; m.close(); resolve(false); }), go);
+        m.onClose(() => { if (!done) resolve(false); });
+    });
+    if (!agreed) return { ok: false, code: "declined" };
+    const now = Date.now();
+    missing.forEach(p => { consent.providers[p] = now; });
+    await ext.storage.local.set({ aiConsent: consent });
+    return { ok: true };
+}
+
+async function requestAi(task, notes, videoTitle) {
+    try {
+        return await ext.runtime.sendMessage({
+            type: "AI_GENERATE", task, videoTitle,
+            notes: notes.map(n => ({ id: n.id, timestamp: n.timestamp, text: n.text, topic: n.topic, tag: n.tag }))
+        });
+    } catch (e) {
+        return { ok: false, error: "The extension was reloaded. Refresh this tab and try again.", code: "reload" };
+    }
+}
+
+function loadingRow(message, steps, { cancelNote = false } = {}) {
+    const row = el("div", "ytn-row");
+    row.setAttribute("role", "status");
+    const spinner = el("div", "ytn-spinner");
+    const status = el("div", "ytn-status", message);
+    row.append(spinner, status);
+    const timers = (steps || []).map(([ms, text]) => setTimeout(() => { status.textContent = text; }, ms));
+    const wrap = el("div");
+    wrap.appendChild(row);
+    if (cancelNote) {
+        const note = el("div", "ytn-hint", "Cancel discards the result. A request already sent to the AI provider may still finish on its side and count toward your quota.");
+        note.style.marginTop = "8px";
+        wrap.appendChild(note);
+    }
+    return { row: wrap, stop: () => { timers.forEach(clearTimeout); wrap.remove(); } };
+}
+
+const SLOW_STEPS = [
+    [6000, "Still writing… busy servers get one automatic retry"],
+    [18000, "Almost there… trying another model if needed"],
+    [35000, "This is taking longer than usual. You can cancel and use quick cards instead ☾"]
+];
+
+// ---------- AI flashcards ----------
+async function openFlashcardGenerator() {
+    const data = await videoData();
+    const withCard = new Set(data.videoCards.map(c => c.noteId));
+    const pending = data.videoNotes.filter(n => !withCard.has(n.id)).sort((a, b) => a.seconds - b.seconds);
+    if (pending.length === 0) {
+        showToast(data.videoNotes.length === 0 ? "Write a few notes on this video first." : "Every note on this video already has a flashcard.");
         return;
     }
+    // Everything is tied to the video this started on, even if the student moves to another video
+    // while the AI is writing: cards are only ever saved against these notes and this video.
+    const origin = { videoId: Host.getVideoId(), videoTitle: Host.getVideoTitle(), noteIds: pending.map(n => n.id) };
+    const m = createModal("✧ Flashcards from your notes", { wide: true });
+    const existingQuestions = data.flashcards.map(c => c.question);
+    const check = AIlib.checkNotesSufficient(pending);
 
+    function showMessage(text, { error = false, retry = false } = {}) {
+        m.body.textContent = "";
+        const msg = el("div", `ytn-status${error ? " ytn-status-error" : ""}`, text);
+        msg.setAttribute("role", error ? "alert" : "status");
+        m.body.appendChild(msg);
+        const foot = m.footer();
+        const quick = Quick.quickCardsFromNotes(pending);
+        foot.appendChild(button("Close", "ytn-btn ytn-btn-ghost", m.close));
+        if (retry) foot.appendChild(button("Try again", "ytn-btn", () => generate()));
+        if (quick.length) foot.appendChild(button("Make quick cards (no AI)", "ytn-btn ytn-btn-primary", () => showQuick()));
+    }
+
+    function showQuick() {
+        const quick = Quick.quickCardsFromNotes(pending);
+        const flagged = quick.map((c, i) => ({ ...c, duplicate: dupInfo(c.question, existingQuestions, quick.slice(0, i).map(x => x.question)) }));
+        showSuggestions(flagged, { source: "quick", label: `${plural(quick.length, "quick card")} made by simple rules on your computer (no AI). Edit or untick any you don't want.` });
+    }
+
+    async function generate() {
+        if (!check.ok) { showMessage(check.reason); return; }
+        const consent = await ensureConsent();
+        if (m.isClosed()) return;
+        if (!consent.ok) {
+            showMessage(consent.code === "no-key"
+                ? "No AI key is set up. Add a free Gemini key (or an OpenAI key) in the Mochi popup, or make quick cards without AI."
+                : "Nothing was sent. You can make quick cards without AI instead.");
+            return;
+        }
+        m.body.textContent = "";
+        m.clearFooter();
+        const loading = loadingRow(`Reading your ${plural(Math.min(pending.length, AIlib.LIMITS.maxNotes), "note")} and drafting questions…`, SLOW_STEPS, { cancelNote: true });
+        m.body.appendChild(loading.row);
+        const cancelFoot = m.footer();
+        cancelFoot.appendChild(button("Cancel", "ytn-btn ytn-btn-ghost", m.close));
+        const response = await requestAi("flashcards", pending, origin.videoTitle);
+        loading.stop();
+        if (m.isClosed()) return; // cancelled: the late reply is ignored
+        if (!response || !response.ok) {
+            const code = response && response.code;
+            showMessage((response && response.error) || "Something went wrong.", { error: true, retry: code === "provider" || code === "reload" || code === "error" });
+            return;
+        }
+        let parsed;
+        const sent = pending.filter(n => response.noteIds.includes(n.id) && origin.noteIds.includes(n.id));
+        try {
+            parsed = AIlib.parseFlashcards(response.text, sent, { existingQuestions });
+        } catch (e) {
+            showMessage(e.message, { error: true, retry: true });
+            return;
+        }
+        if (parsed.cards.length === 0) {
+            showMessage(parsed.insufficient
+                ? `The AI said your notes don't have enough detail for fair questions${parsed.reason ? `: ${parsed.reason}` : "."} Add a bit more to your notes and try again.`
+                : "The AI didn't return any usable questions for these notes.", { retry: !parsed.insufficient });
+            return;
+        }
+        const who = response.demo ? "Demo: sample suggestions written in advance for these sample notes, not live AI." : `Drafted by ${PROVIDER_NAMES[response.provider]}${response.model ? ` (${response.model})` : ""}. Nothing is saved until you approve it.`;
+        const notes = [who];
+        if (Host.getVideoId() !== origin.videoId) notes.push(`These are for “${origin.videoTitle}”, where you started.`);
+        if (parsed.rejected.length) notes.push(`${plural(parsed.rejected.length, "suggestion")} failed Mochi's checks and ${parsed.rejected.length === 1 ? "was" : "were"} dropped.`);
+        if (response.truncated) notes.push(`Only the first ${AIlib.LIMITS.maxNotes} notes were sent; run it again for the rest.`);
+        showSuggestions(parsed.cards, { source: response.demo ? "sample" : "ai", label: notes.join(" "), onRetry: generate });
+    }
+
+    function showSuggestions(cards, { source, label, onRetry }) {
+        m.body.textContent = "";
+        m.body.appendChild(el("div", source === "ai" ? "ytn-banner" : "ytn-banner ytn-banner-demo", label));
+        const rows = cards.map(card => {
+            const row = el("div", "ytn-suggestion");
+            const top = el("div", "ytn-suggestion-top");
+            const keep = el("input");
+            keep.type = "checkbox";
+            keep.setAttribute("aria-label", "Keep this card");
+            const fields = el("div");
+            fields.style.flex = "1";
+            const q = textarea(card.question, "", "Question");
+            const a = textarea(card.answer, "", "Answer");
+            fields.append(el("div", "ytn-field-label", "Question"), q, el("div", "ytn-field-label", "Answer"), a);
+            top.append(keep, fields);
+            row.appendChild(top);
+            const note = pending.find(n => n.id === card.noteId);
+            if (note) row.appendChild(el("div", "ytn-quote", `Your note at ${note.timestamp}: “${note.text}”`));
+            let action = "new";
+            if (card.grounding && card.grounding.flagged) {
+                const words = card.grounding.unsupportedTerms.slice(0, 6).join(", ");
+                row.appendChild(el("div", "ytn-warn", card.grounding.supportFound
+                    ? `⚠ Check this: most of the answer's key words aren't in your note${words ? ` (${words})` : ""}. It may add facts you didn't write.`
+                    : "⚠ Check this: the quote the AI gave as its source isn't in your note."));
+            }
+            if (card.duplicate) {
+                const d = card.duplicate;
+                const info = el("div", "ytn-info", `≈ ${Math.round(d.score * 100)}% word match with ${d.matchSource === "existing" ? "an existing card" : "another suggestion"}: “${d.matchText}”`);
+                row.appendChild(info);
+                if (d.matchSource === "existing") {
+                    const choose = el("select", "ytn-select ytn-select-sm");
+                    choose.setAttribute("aria-label", "What to do with this similar card");
+                    [["skip", "Don't add (skip)"], ["new", "Keep both"], ["merge", "Replace the existing card's text"]].forEach(([v, t]) => choose.appendChild(new Option(t, v)));
+                    choose.value = "skip";
+                    action = "skip";
+                    choose.addEventListener("change", () => { action = choose.value; keep.checked = action !== "skip"; sync(); });
+                    info.appendChild(el("div")).appendChild(choose);
+                } else {
+                    action = "skip";
+                }
+            }
+            keep.checked = action !== "skip";
+            keep.addEventListener("change", () => { if (keep.checked && action === "skip") action = "new"; if (!keep.checked) action = "skip"; sync(); });
+            const sync = () => { row.classList.toggle("ytn-off", !keep.checked); updateSave(); };
+            m.body.appendChild(row);
+            return { card, row, keep, q, a, get action() { return action; }, sync };
+        });
+        const foot = m.footer();
+        const save = button("Save", "ytn-btn ytn-btn-primary");
+        const updateSave = () => {
+            const n = rows.filter(r => r.keep.checked).length;
+            save.textContent = `Save ${plural(n, "card")}`;
+            save.disabled = n === 0;
+        };
+        foot.append(button("Cancel", "ytn-btn ytn-btn-ghost", m.close));
+        if (onRetry) {
+            const again = button("Regenerate", "ytn-btn", async () => {
+                if (rows.some(r => r.keep.checked) && !(await confirmDialog("Regenerate", "This replaces the current suggestions, including any edits. Continue?", "Regenerate"))) return;
+                onRetry();
+            });
+            foot.appendChild(again);
+        }
+        foot.appendChild(save);
+        rows.forEach(r => r.sync());
+        let saving = false;
+        save.addEventListener("click", async () => {
+            if (saving) return;
+            const chosen = rows.filter(r => r.keep.checked);
+            const empty = chosen.find(r => !r.q.value.trim() || !r.a.value.trim());
+            if (empty) { showToast("Every kept card needs a question and an answer."); empty.q.focus(); return; }
+            saving = true;
+            save.disabled = true;
+            try {
+                const { flashcards } = await getData();
+                const newCards = [];
+                for (const r of chosen) {
+                    const note = pending.find(n => n.id === r.card.noteId);
+                    const edited = r.q.value.trim() !== r.card.question || r.a.value.trim() !== r.card.answer;
+                    if (r.action === "merge") {
+                        const target = flashcards.find(c => c.question === r.card.duplicate.matchText);
+                        if (target) { await store.updateCard(target.id, { question: r.q.value, answer: r.a.value }); continue; }
+                    }
+                    newCards.push({
+                        videoId: origin.videoId, videoTitle: origin.videoTitle, noteId: r.card.noteId,
+                        topic: note ? note.topic : r.card.topic, question: r.q.value, answer: r.a.value, source,
+                        editedBeforeSave: edited
+                    });
+                }
+                const { skipped } = newCards.length ? await store.addCards(newCards, { requireNotes: true }) : { skipped: 0 };
+                m.close();
+                renderTab();
+                showToast(skipped
+                    ? `Saved ${plural(chosen.length - skipped, "card")}. ${plural(skipped, "card")} skipped: ${skipped === 1 ? "its note was" : "their notes were"} deleted meanwhile.`
+                    : `Saved ${plural(chosen.length, "card")} ✧`);
+            } catch (e) {
+                showToast(e.message);
+                saving = false;
+                save.disabled = false;
+            }
+        });
+    }
+
+    generate();
+}
+
+function dupInfo(question, existing, batch) {
+    const res = Sim.findDuplicates([...batch, question], existing).at(-1);
+    return res && res.duplicate ? { score: res.score, matchText: res.matchText, matchSource: res.matchSource } : null;
+}
+
+// ---------- AI summary ----------
+async function runSummary() {
+    const data = await videoData();
+    const notes = data.videoNotes.slice().sort((a, b) => a.seconds - b.seconds);
+    // The summary belongs to the video it started on, even if the student moves on meanwhile.
+    const origin = { videoId: Host.getVideoId(), videoTitle: Host.getVideoTitle() };
+    const stillHere = () => Host.getVideoId() === origin.videoId;
+    const panel = document.getElementById("ytn-tab-panel");
+    const check = AIlib.checkNotesSufficient(notes);
+    if (!check.ok) { showToast(check.reason); return; }
+    const consent = await ensureConsent();
+    if (!consent.ok) {
+        showToast(consent.code === "no-key" ? "Add a Gemini or OpenAI key in the Mochi popup to make summaries." : "Nothing was sent.");
+        return;
+    }
+    panel.textContent = "";
+    const loading = loadingRow("Summarising your notes…", SLOW_STEPS);
+    panel.appendChild(loading.row);
+    const response = await requestAi("summary", notes, origin.videoTitle);
+    loading.stop();
+    const fail = (msg) => {
+        if (activeTab !== "summary" || !stillHere()) { showToast(stillHere() ? msg : `Summary for “${origin.videoTitle}” failed: ${msg}`); return; }
+        panel.textContent = "";
+        const e = el("div", "ytn-status ytn-status-error", msg);
+        e.setAttribute("role", "alert");
+        panel.append(e, button("Try again", "ytn-btn", () => runSummary()));
+    };
+    if (!response || !response.ok) { fail((response && response.error) || "Something went wrong."); return; }
+    let parsed;
+    const sent = notes.filter(n => response.noteIds.includes(n.id));
+    try { parsed = AIlib.parseSummary(response.text, sent); } catch (e) { fail(e.message); return; }
+    if (parsed.insufficient) { fail(`The AI said your notes are too thin for a fair summary${parsed.reason ? `: ${parsed.reason}` : "."}`); return; }
+    await store.saveSummary(origin.videoId, {
+        ...parsed, source: response.demo ? "sample" : "ai", provider: response.provider, model: response.model,
+        generatedAt: Date.now(), editedAt: null, noteCount: notes.length
+    });
+    if (stillHere()) {
+        if (activeTab === "summary") renderTab();
+        showToast("Summary ready ✧");
+    } else {
+        showToast(`Summary ready for “${origin.videoTitle}” ✧`);
+    }
+}
+
+// ---------- Review (spaced repetition) ----------
+async function openReview() {
+    const { flashcards, notes } = await getData();
+    const now = Date.now();
+    const videoId = Host.getVideoId();
+    const dueHere = SRS.dueQueue(flashcards.filter(c => c.videoId === videoId), now);
+    const dueAll = SRS.dueQueue(flashcards, now);
+    if (flashcards.length === 0) { showToast("No flashcards yet. Make some from your notes first."); return; }
+
+    const m = createModal("Review flashcards", { wide: true });
+    // Choose what to review.
+    function chooseScope() {
+        m.body.textContent = "";
+        const foot = m.footer();
+        if (dueAll.length === 0) {
+            const nextDue = Math.min(...flashcards.map(c => c.nextReview || 0));
+            m.body.appendChild(el("div", "ytn-done")).append(el("b", null, "All caught up ☾"), el("div", null, `Nothing is due. The next card is due on ${formatDate(nextDue)}.`));
+            m.body.appendChild(el("div", "ytn-hint", "You can still practise this video's cards. Practice doesn't change when cards come back and doesn't earn XP, so your schedule stays honest."));
+            const here = flashcards.filter(c => c.videoId === videoId);
+            foot.append(button("Close", "ytn-btn ytn-btn-ghost", m.close));
+            if (here.length) foot.appendChild(button(`Practise ${plural(here.length, "card")}`, "ytn-btn ytn-btn-primary", () => run(here, "practice")));
+            return;
+        }
+        m.body.appendChild(el("div", null, "Which cards would you like to review?"));
+        foot.append(button("Cancel", "ytn-btn ytn-btn-ghost", m.close));
+        if (dueHere.length) foot.appendChild(button(`This video (${dueHere.length} due)`, dueHere.length === dueAll.length ? "ytn-btn ytn-btn-primary" : "ytn-btn", () => run(dueHere, "due")));
+        if (dueAll.length > dueHere.length) foot.appendChild(button(`All videos (${dueAll.length} due)`, "ytn-btn ytn-btn-primary", () => run(dueAll, "due")));
+    }
+
+    function run(queue, mode) {
+        let index = 0;
+        let showingAnswer = false;
+        let busy = false;
+        const results = { good: 0, again: 0 };
+        m.body.textContent = "";
+        const progress = el("div", "ytn-progress");
+        progress.setAttribute("role", "progressbar");
+        progress.setAttribute("aria-valuemin", "0");
+        progress.setAttribute("aria-valuemax", String(queue.length));
+        const fill = el("div");
+        progress.appendChild(fill);
+        const meta = el("div", "ytn-meta");
+        const metaLeft = el("span");
+        const metaRight = el("span");
+        meta.append(metaLeft, metaRight);
+        const card = el("div", "ytn-card");
+        card.setAttribute("role", "button");
+        card.setAttribute("tabindex", "0");
+        card.setAttribute("aria-live", "polite");
+        const side = el("div", "ytn-card-side");
+        const text = el("div", "ytn-card-text");
+        const source = el("div", "ytn-hint");
+        card.append(side, text, source);
+        const hint = el("div", "ytn-hint", mode === "due"
+            ? "Space to show the answer · 1 = Again · 2 = Got it. Be honest: Again brings the card back tomorrow."
+            : "Practice mode: grading here doesn't change the schedule or earn XP.");
+        m.body.append(progress, meta, card, hint);
+        const foot = m.footer();
+        foot.style.justifyContent = "space-between";
+        const jump = button("Go to note", "ytn-btn ytn-btn-ghost");
+        const grades = el("div", "ytn-row");
+        const again = button("Again", "ytn-btn ytn-btn-again", null, { title: "Didn't know it: back to box 1" });
+        const good = button("Got it", "ytn-btn ytn-btn-good", null, { title: "Knew it: up one box" });
+        const show = button("Show answer", "ytn-btn ytn-btn-primary");
+        grades.append(show, again, good);
+        foot.append(jump, grades);
+
+        function render() {
+            const c = queue[index];
+            showingAnswer = false;
+            side.textContent = "Question";
+            text.textContent = c.question;
+            const note = notes.find(n => n.id === c.noteId);
+            source.textContent = c.videoId !== videoId ? `From “${c.videoTitle || "another video"}”` : "";
+            jump.hidden = !note;
+            jump.textContent = note ? `▸ Note at ${note.timestamp}` : "";
+            jump.onclick = note ? () => jumpToNote(note) : null;
+            metaLeft.textContent = `${mode === "due" ? "Due" : "Practice"} · ${index + 1} of ${queue.length}`;
+            metaRight.textContent = `Box ${c.box || 1} of ${SRS.MAX_BOX}`;
+            fill.style.width = `${(index / queue.length) * 100}%`;
+            progress.setAttribute("aria-valuenow", String(index));
+            show.hidden = false;
+            again.hidden = true;
+            good.hidden = true;
+        }
+
+        function flip() {
+            if (busy) return;
+            const c = queue[index];
+            showingAnswer = !showingAnswer;
+            card.classList.remove("ytn-flip");
+            void card.offsetWidth;
+            card.classList.add("ytn-flip");
+            side.textContent = showingAnswer ? "Answer" : "Question";
+            text.textContent = showingAnswer ? c.answer : c.question;
+            // Grading only after seeing the answer, so a quick double press can't grade blind.
+            show.hidden = showingAnswer;
+            again.hidden = !showingAnswer;
+            good.hidden = !showingAnswer;
+            if (showingAnswer) good.focus();
+        }
+
+        async function gradeCard(correct) {
+            if (busy || !showingAnswer) return;
+            busy = true;
+            const c = queue[index];
+            try {
+                // The store grades the card as it is saved now, so a card already reviewed in
+                // another tab isn't scheduled or rewarded twice.
+                const graded = await store.gradeCard(c.id, correct, mode);
+                results[correct ? "good" : "again"] += 1;
+                if (mode === "due" && !graded.logEntry.due) showToast("You already reviewed this card in another tab, so it counts as practice.");
+                showXp(graded);
+            } catch (e) {
+                showToast(e.message || "Couldn't save that review. Try again.");
+                busy = false;
+                return;
+            }
+            index += 1;
+            busy = false;
+            if (index >= queue.length) finish();
+            else render();
+        }
+
+        function finish() {
+            window.removeEventListener("keydown", onKey, true);
+            m.body.textContent = "";
+            const done = el("div", "ytn-done");
+            done.append(el("b", null, mode === "due" ? "Session done ✿" : "Practice done ✿"),
+                el("div", null, `${plural(queue.length, "card")} · knew ${results.good} · again ${results.again}`));
+            m.body.appendChild(done);
+            if (mode === "due" && results.again) m.body.appendChild(el("div", "ytn-hint", "Cards you marked Again come back tomorrow."));
+            const f = m.footer();
+            f.style.justifyContent = "flex-end";
+            f.appendChild(button("Close", "ytn-btn ytn-btn-primary", m.close));
+        }
+
+        card.addEventListener("click", flip);
+        card.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); flip(); } });
+        show.addEventListener("click", flip);
+        again.addEventListener("click", () => gradeCard(false));
+        good.addEventListener("click", () => gradeCard(true));
+        function onKey(e) {
+            if (e.target && e.target.tagName === "TEXTAREA") return;
+            const handlers = { " ": flip, "1": () => gradeCard(false), "2": () => gradeCard(true) };
+            if (handlers[e.key]) { e.preventDefault(); e.stopPropagation(); handlers[e.key](); }
+        }
+        window.addEventListener("keydown", onKey, true);
+        m.onClose(() => window.removeEventListener("keydown", onKey, true));
+        render();
+        show.focus();
+    }
+
+    m.onClose(() => renderTab());
+    if (dueAll.length && dueAll.length === dueHere.length) run(dueHere, "due");
+    else chooseScope();
+}
+
+// ---------- Revision mode (go through notes one at a time) ----------
+async function openRevisionMode() {
+    const notes = (await videoData()).videoNotes.sort((a, b) => a.seconds - b.seconds);
+    if (notes.length === 0) { showToast("No notes on this video yet."); return; }
     let index = 0;
-    const { body, addFooter } = createModal("Revise notes");
-
-    const progress = el("div", "ytn-progress");
-    const progressFill = el("div");
-    progress.appendChild(progressFill);
+    const m = createModal("Revise notes");
     const meta = el("div", "ytn-meta");
     const metaLeft = el("span");
     const metaRight = el("span");
-    meta.appendChild(metaLeft);
-    meta.appendChild(metaRight);
-
+    meta.append(metaLeft, metaRight);
     const card = el("div", "ytn-card");
     card.style.cursor = "default";
-    const timeBtn = el("button", "ytn-time", "");
+    const timeBtn = button("", "ytn-time");
     timeBtn.style.alignSelf = "center";
-    timeBtn.title = "Jump to this moment";
     const noteText = el("div", "ytn-card-text");
-    card.appendChild(timeBtn);
-    card.appendChild(noteText);
-
-    body.appendChild(progress);
-    body.appendChild(meta);
-    body.appendChild(card);
-
-    const foot = addFooter();
+    card.append(timeBtn, noteText);
+    m.body.append(meta, card);
+    const foot = m.footer();
     foot.style.justifyContent = "space-between";
-    const navWrap = el("div", "ytn-row");
-    const prevBtn = el("button", "ytn-btn ytn-btn-ghost", "←");
-    const nextBtn = el("button", "ytn-btn ytn-btn-ghost", "→");
-    navWrap.appendChild(prevBtn);
-    navWrap.appendChild(nextBtn);
-    const markWrap = el("div", "ytn-row");
-    const revisitBtn = el("button", "ytn-btn ytn-btn-again", "Revisit later");
-    const masteredBtn = el("button", "ytn-btn ytn-btn-good", "Mastered");
-    markWrap.appendChild(revisitBtn);
-    markWrap.appendChild(masteredBtn);
-    foot.appendChild(navWrap);
-    foot.appendChild(markWrap);
-
-    const statusLabels = { new: "Not reviewed", mastered: "Mastered", revisit: "Revisit later" };
-
-    function renderNote(){
-        const note = notes[index];
-        const status = note.revisionStatus || "new";
+    const nav = el("div", "ytn-row");
+    const marks = el("div", "ytn-row");
+    const labels = { new: "Not reviewed", mastered: "Mastered", revisit: "Revisit later" };
+    const render = () => {
+        const n = notes[index];
         metaLeft.textContent = `Note ${index + 1} of ${notes.length}`;
-        metaRight.textContent = statusLabels[status] || status;
-        timeBtn.textContent = note.timestamp;
-        noteText.textContent = note.text;
-        progressFill.style.width = `${((index + 1) / notes.length) * 100}%`;
-    }
-
-    function move(step){
-        index = (index + step + notes.length) % notes.length;
-        renderNote();
-    }
-
-    async function markAndAdvance(status){
+        metaRight.textContent = labels[n.revisionStatus || "new"];
+        timeBtn.textContent = n.timestamp;
+        noteText.textContent = n.text;
+    };
+    const move = step => { index = (index + step + notes.length) % notes.length; render(); };
+    const mark = async status => {
+        await store.setRevisionStatus(notes[index].id, status);
         notes[index].revisionStatus = status;
-        await chrome.storage.local.set({ notes: allNotes });
         move(1);
-    }
-
-    timeBtn.addEventListener("click", () => seekTo(notes[index].seconds));
-    prevBtn.addEventListener("click", () => move(-1));
-    nextBtn.addEventListener("click", () => move(1));
-    masteredBtn.addEventListener("click", () => markAndAdvance("mastered"));
-    revisitBtn.addEventListener("click", () => markAndAdvance("revisit"));
-
-    renderNote();
+    };
+    nav.append(button("←", "ytn-btn ytn-btn-ghost", () => move(-1), { "aria-label": "Previous note" }), button("→", "ytn-btn ytn-btn-ghost", () => move(1), { "aria-label": "Next note" }));
+    marks.append(button("Revisit later", "ytn-btn ytn-btn-again", () => mark("revisit")), button("Mastered", "ytn-btn ytn-btn-good", () => mark("mastered")));
+    foot.append(nav, marks);
+    timeBtn.addEventListener("click", () => Host.seekTo(notes[index].seconds));
+    render();
 }
 
-// ---------- Export ----------
-function downloadJson(data, filename){
-    const json = JSON.stringify(data, null, 2);
-    const blob = new Blob([json], { type: "application/json" });
+// ---------- Progress ----------
+async function openProgress() {
+    const { flashcards, reviewLog, notes } = await getData();
+    const { pet = Game.emptyPet() } = await readStore("pet");
+    const now = Date.now();
+    const s = SRS.summarise(flashcards, reviewLog, now);
+    const m = createModal("Your progress", { wide: true });
+    const stats = el("div", "ytn-stats");
+    [[s.dueIncludingNew, "due now"], [s.new, "new (never reviewed)"], [s.struggling, "missed last time"],
+     [s.learning, "learning"], [s.mastered, "mastered (box 5)"], [pct(s.recall30d), "recall, last 30 days"]]
+        .forEach(([v, label]) => { const d = el("div", "ytn-stat"); d.append(el("b", null, String(v)), el("span", null, label)); stats.appendChild(d); });
+    m.body.appendChild(stats);
+    m.body.appendChild(el("div", "ytn-hint", `Recall = share of due reviews marked “Got it” (${plural(s.reviews30d, "review")} in the last 30 days; practice is not counted). Scheduling is rule-based Leitner boxes, not a trained model.`));
+
+    // Due reviews per day, last 14 days.
+    const days = [];
+    for (let i = 13; i >= 0; i--) {
+        const start = SRS.addDays(now, -i);
+        const end = SRS.addDays(now, -i + 1);
+        days.push({ start, count: reviewLog.filter(e => e.due && e.at >= start && e.at < end).length });
+    }
+    const max = Math.max(1, ...days.map(d => d.count));
+    m.body.appendChild(el("div", "ytn-field-label", "Due reviews per day, last 14 days"));
+    const bars = el("div", "ytn-bars");
+    bars.setAttribute("role", "img");
+    bars.setAttribute("aria-label", days.map(d => `${formatDate(d.start)}: ${d.count}`).join(", "));
+    days.forEach(d => {
+        const b = el("div", d.count ? null : "ytn-zero");
+        b.style.height = `${Math.max(2, (d.count / max) * 100)}%`;
+        b.title = `${formatDate(d.start)}: ${plural(d.count, "review")}`;
+        bars.appendChild(b);
+    });
+    m.body.appendChild(bars);
+
+    const topics = SRS.byTopic(flashcards, reviewLog, now);
+    if (topics.length) {
+        m.body.appendChild(el("div", "ytn-field-label", "By topic"));
+        const table = el("table", "ytn-table");
+        const head = el("tr");
+        ["Topic", "Cards", "Due", "Mastered", "Missed last time", "Recall"].forEach((h, i) => head.appendChild(el("th", i ? "ytn-num" : null, h)));
+        table.appendChild(head);
+        topics.forEach(t => {
+            const tr = el("tr");
+            [t.topic, t.cards, t.due, t.mastered, t.struggling, pct(t.recall30d)].forEach((v, i) => tr.appendChild(el("td", i ? "ytn-num" : null, String(v))));
+            table.appendChild(tr);
+        });
+        m.body.appendChild(table);
+    }
+    m.body.appendChild(el("div", "ytn-hint", `${plural(notes.length, "note")} on ${plural(new Set(notes.map(n => n.videoId)).size, "video")} · ${pet.xp || 0} xp · streak ${Game.currentStreak(pet, now)} · XP comes from notes (up to ${Game.RULES.noteXpDailyCap}/day) and due reviews only.`));
+}
+
+// ---------- Library ----------
+async function openLibrary() {
+    const m = createModal("Library", { wide: true });
+    async function drawVideos() {
+        const { notes, flashcards } = await getData();
+        const now = Date.now();
+        const ids = [...new Set([...notes.map(n => n.videoId), ...flashcards.map(c => c.videoId)])];
+        m.body.textContent = "";
+        const foot = m.footer();
+        foot.appendChild(button("Export everything (JSON)", "ytn-btn", exportAll));
+        if (ids.length === 0) { m.body.appendChild(el("div", "ytn-empty", "No notes saved yet on any video.")); return; }
+        m.body.appendChild(el("div", "ytn-hint", `${plural(ids.length, "video")} with notes`));
+        ids.map(id => {
+            const vNotes = notes.filter(n => n.videoId === id);
+            const vCards = flashcards.filter(c => c.videoId === id);
+            const title = (vNotes[0] && vNotes[0].videoTitle) || (vCards[0] && vCards[0].videoTitle) || id;
+            return { id, title, vNotes, vCards, due: vCards.filter(c => SRS.isDue(c, now)).length, last: Math.max(0, ...vNotes.map(n => n.createdAt)) };
+        }).sort((a, b) => b.last - a.last).forEach(v => {
+            const row = button("", "ytn-video-row");
+            row.style.textAlign = "left";
+            row.style.width = "100%";
+            row.append(el("div", "ytn-video-title", v.title), el("div", "ytn-hint", `${plural(v.vNotes.length, "note")} · ${plural(v.vCards.length, "card")}${v.due ? ` · ${v.due} due` : ""}`));
+            row.addEventListener("click", () => drawVideo(v.id));
+            m.body.appendChild(row);
+        });
+    }
+    async function drawVideo(id) {
+        const { notes, flashcards } = await getData();
+        const vNotes = notes.filter(n => n.videoId === id).sort((a, b) => a.seconds - b.seconds);
+        const vCards = flashcards.filter(c => c.videoId === id);
+        const title = (vNotes[0] && vNotes[0].videoTitle) || id;
+        m.body.textContent = "";
+        const top = el("div", "ytn-row");
+        top.style.justifyContent = "space-between";
+        top.append(button("← All videos", "ytn-btn ytn-btn-ghost", drawVideos), button("Export this video", "ytn-btn", () => exportVideo(id, title)));
+        m.body.append(top, el("div", "ytn-video-title", title), el("div", "ytn-field-label", "Notes"));
+        const list = el("div", "ytn-list");
+        list.style.maxHeight = "none";
+        vNotes.forEach(n => {
+            const item = el("div", "ytn-note");
+            item.appendChild(button(n.timestamp, "ytn-time", () => jumpToNote(n), { "aria-label": `Open the video at ${n.timestamp}` }));
+            const main = el("div", "ytn-note-main");
+            main.appendChild(el("div", null, n.text));
+            if (n.topic) main.appendChild(el("span", "ytn-chip ytn-chip-topic", n.topic));
+            item.appendChild(main);
+            list.appendChild(item);
+        });
+        m.body.appendChild(list);
+        if (vCards.length) {
+            m.body.appendChild(el("div", "ytn-field-label", "Flashcards"));
+            const now = Date.now();
+            vCards.forEach(c => {
+                const item = el("div", "ytn-card-item");
+                item.append(el("div", "ytn-q", c.question), el("div", "ytn-a", c.answer), cardChips(c, now));
+                m.body.appendChild(item);
+            });
+        }
+    }
+    drawVideos();
+}
+
+function downloadJson(data, filename) {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
     a.download = filename;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function exportAllData(){
-    const { notes = [], flashcards = [] } = await chrome.storage.local.get(["notes", "flashcards"]);
-    downloadJson({ exportedAt: new Date().toISOString(), notes, flashcards }, `yt-notes-backup-${Date.now()}.json`);
+async function exportAll() {
+    const data = await getData();
+    downloadJson({ exportedAt: new Date().toISOString(), app: "Mochi Notes", ...data }, `mochi-notes-backup-${new Date().toISOString().slice(0, 10)}.json`);
 }
 
-async function exportVideoData(videoId, videoTitle){
-    const { notes = [], flashcards = [] } = await chrome.storage.local.get(["notes", "flashcards"]);
+async function exportVideo(videoId, videoTitle) {
+    const { notes, flashcards, summaries } = await getData();
     downloadJson({
-        exportedAt: new Date().toISOString(),
-        videoId: videoId,
-        videoTitle: videoTitle,
+        exportedAt: new Date().toISOString(), videoId, videoTitle,
         notes: notes.filter(n => n.videoId === videoId),
-        flashcards: flashcards.filter(c => c.videoId === videoId)
-    }, `yt-notes-${videoId}.json`);
+        flashcards: flashcards.filter(c => c.videoId === videoId),
+        summary: summaries[videoId] || null
+    }, `mochi-notes-${videoId}.json`);
 }
 
-// ---------- Library across all videos ----------
-async function getAllNotesGrouped(){
-    const result = await chrome.storage.local.get("notes");
-    const allNotes = result.notes || [];
-
-    const groups = {};
-    allNotes.forEach(note => {
-        if (!groups[note.videoId]) {
-            groups[note.videoId] = {
-                videoId: note.videoId,
-                videoTitle: note.videoTitle || note.videoId,
-                notes: []
-            };
-        }
-        groups[note.videoId].notes.push(note);
-    });
-
-    return Object.values(groups);
+// ---------- Due count, page changes, start-up ----------
+function updateDueCount(data) {
+    const now = Date.now();
+    const dueHere = data.videoCards.filter(c => SRS.isDue(c, now)).length;
+    const dueAll = data.flashcards.filter(c => SRS.isDue(c, now)).length;
+    const moodChanged = (dueAll > 0) !== (lastDueCount > 0);
+    lastDueCount = dueAll;
+    if (moodChanged || !document.getElementById("ytn-pet-bubble")?.textContent) renderPet();
+    const badge = document.getElementById("ytn-due-badge");
+    if (badge) {
+        badge.hidden = dueAll === 0;
+        badge.textContent = dueHere === dueAll ? `${dueAll} due` : dueHere === 0 ? `${dueAll} due on other videos` : `${dueHere} due here · ${dueAll} total`;
+    }
+    const reviewBtn = document.getElementById("yt-review-btn");
+    if (reviewBtn) reviewBtn.textContent = dueAll > 0 ? `Review cards (${dueAll})` : "Review cards";
 }
 
-async function openAllVideosBrowser(){
-    const groups = await getAllNotesGrouped();
-    if (groups.length === 0) {
-        showToast("No notes saved yet on any video.");
-        return;
-    }
-
-    const { body, addFooter } = createModal("Library");
-    const foot = addFooter();
-    const exportAllBtn = el("button", "ytn-btn", "Export everything (JSON)");
-    exportAllBtn.addEventListener("click", exportAllData);
-    foot.appendChild(exportAllBtn);
-
-    function renderVideoList(){
-        body.textContent = "";
-        body.appendChild(el("div", "ytn-hint", `${groups.length} video(s) with notes`));
-        groups.forEach(group => {
-            const row = el("div", "ytn-video-row");
-            row.appendChild(el("div", "ytn-video-title", group.videoTitle));
-            row.appendChild(el("div", "ytn-hint", `${group.notes.length} note(s)`));
-            row.addEventListener("click", () => renderNotesForVideo(group));
-            body.appendChild(row);
-        });
-    }
-
-    function renderNotesForVideo(group){
-        body.textContent = "";
-
-        const topRow = el("div", "ytn-row");
-        topRow.style.justifyContent = "space-between";
-        const backBtn = el("button", "ytn-btn ytn-btn-ghost", "← All videos");
-        backBtn.addEventListener("click", renderVideoList);
-        const exportVideoBtn = el("button", "ytn-btn", "Export this video");
-        exportVideoBtn.addEventListener("click", () => exportVideoData(group.videoId, group.videoTitle));
-        topRow.appendChild(backBtn);
-        topRow.appendChild(exportVideoBtn);
-
-        body.appendChild(topRow);
-        body.appendChild(el("div", "ytn-video-title", group.videoTitle));
-
-        const list = el("div", "ytn-list");
-        list.style.maxHeight = "none";
-        group.notes
-            .slice()
-            .sort((a, b) => a.seconds - b.seconds)
-            .forEach(note => {
-                const item = el("div", "ytn-note");
-                const time = el("button", "ytn-time", note.timestamp);
-                time.title = "Open the video at this moment";
-                time.addEventListener("click", () => openVideoAt(note.videoId, note.seconds));
-                item.appendChild(time);
-                item.appendChild(makeNoteMain(note));
-                list.appendChild(item);
-            });
-        body.appendChild(list);
-    }
-
-    renderVideoList();
+async function backfillVideoTitle() {
+    const id = Host.getVideoId();
+    const title = Host.getVideoTitle();
+    if (id && title) await store.backfillTitle(id, title).catch(() => {});
 }
 
-// ---------- Quick cards (no AI, works offline) ----------
-// Fallback for when the AI can't be reached. Builds simple cards from the note itself:
-//   "Ribosome: makes proteins"      -> Q: What is Ribosome?   A: makes proteins (formulas with "=" become fill-in-the-blank)
-//   "Mitochondria is the powerhouse" -> Q: What is Mitochondria? A: the powerhouse
-//   anything else with 4+ words      -> fill in the blank, hiding the longest key word
-const STOP_WORDS = new Set(["about", "after", "also", "because", "before", "being", "between", "could", "every", "from", "have", "into", "only", "other", "should", "some", "such", "than", "that", "their", "them", "then", "there", "these", "they", "this", "those", "very", "were", "what", "when", "where", "which", "while", "with", "would", "your"]);
-
-function quickCardFromNote(note){
-    const text = note.text.trim().replace(/\s+/g, " ");
-
-    // "term: meaning", "term - meaning", "term → meaning"
-    // ("=" is left out on purpose: "F = ma" is a formula, not a definition, so it becomes a fill-in-the-blank)
-    const split = text.match(/^([^=]{2,60}?)\s*(?::|→|->|—| - )\s*(.{3,})$/);
-    if (split) {
-        return { question: `What is ${split[1].trim()}?`, answer: split[2].trim() };
-    }
-    // "term is/are/means meaning"
-    const verb = text.match(/^(.{2,50}?)\s+(is|are|means)\s+(.{3,})$/i);
-    if (verb) {
-        const lead = verb[2].toLowerCase() === "are" ? "What are" : verb[2].toLowerCase() === "means" ? "What does" : "What is";
-        const tail = verb[2].toLowerCase() === "means" ? " mean?" : "?";
-        return { question: `${lead} ${verb[1].trim()}${tail}`, answer: verb[3].trim() };
-    }
-    // Fill in the blank: hide the longest meaningful word
-    const words = text.split(" ");
-    if (words.length < 4) return null;
-    const key = words
-        .map(w => w.replace(/[^\p{L}\p{N}-]/gu, ""))
-        .filter(w => w.length >= 4 && !STOP_WORDS.has(w.toLowerCase()))
-        .sort((a, b) => b.length - a.length)[0];
-    if (!key) return null;
-    return { question: `Fill in the blank: ${text.replace(key, "_____")}`, answer: key };
-}
-
-function quickCardsFromNotes(notes){
-    return notes
-        .map(note => {
-            const card = quickCardFromNote(note);
-            return card ? { ...card, noteId: note.id, timestamp: note.timestamp } : null;
-        })
-        .filter(Boolean);
-}
-
-// ---------- AI flashcard suggestions ----------
-// Sends this video's notes (only ones that don't already have a flashcard) to the
-// background worker, which asks Gemini or OpenAI for question/answer pairs. Nothing is saved
-// automatically: the student reviews each suggestion and keeps only the good ones.
-async function openAiGenerator(){
-    const notes = await getNotesForCurrentVideo();
-    const cards = await getFlashcardsForCurrentVideo();
-    const notesWithCard = new Set(cards.map(c => c.noteId));
-    const pending = notes
-        .filter(n => !notesWithCard.has(n.id))
-        .sort((a, b) => a.seconds - b.seconds);
-
-    if (pending.length === 0) {
-        showToast(notes.length === 0
-            ? "Write a few notes on this video first."
-            : "Every note on this video already has a flashcard.");
-        return;
-    }
-
-    const { body, close, addFooter } = createModal("AI flashcard suggestions");
-
-    const statusRow = el("div", "ytn-row");
-    const spinner = el("div", "ytn-spinner");
-    const status = el("div", "ytn-status", `Reading your ${pending.length} note(s) and writing questions…`);
-    statusRow.appendChild(spinner);
-    statusRow.appendChild(status);
-    body.appendChild(statusRow);
-
-    // Progress messages, so a slow response never looks frozen.
-    const progressSteps = [
-        [6000, "Still writing… Google's servers can be slow, so I'm retrying automatically"],
-        [18000, "Almost there… trying another AI model"],
-        [35000, "This is taking longer than usual. Hang on a little more ☾"]
-    ];
-    const progressTimers = progressSteps.map(([ms, text]) => setTimeout(() => { status.textContent = text; }, ms));
-
-    let response;
-    try {
-        response = await chrome.runtime.sendMessage({
-            type: "GENERATE_FLASHCARDS",
-            videoTitle: getVideoTitle(),
-            notes: pending.map(n => ({ id: n.id, timestamp: n.timestamp, text: n.text }))
-        });
-    } catch (e) {
-        response = { ok: false, error: "The extension was reloaded. Refresh this YouTube tab and try again." };
-    }
-
-    progressTimers.forEach(clearTimeout);
-    spinner.remove();
-
-    // When the AI can't help, offer quick cards built from the notes instead, so it never dead-ends.
-    function offerQuickCards(message){
-        status.textContent = message;
-        status.classList.add("ytn-status-error");
-        const quick = quickCardsFromNotes(pending);
-        if (quick.length === 0) return;
-        const foot = addFooter();
-        const quickBtn = el("button", "ytn-btn ytn-btn-primary", "Make quick cards without AI");
-        foot.appendChild(quickBtn);
-        quickBtn.addEventListener("click", () => {
-            quickBtn.remove();
-            status.classList.remove("ytn-status-error");
-            showSuggestions(quick, "quick",
-                `${quick.length} quick card(s) made from your notes, no AI needed. Untick any you don't want.`);
-        });
-    }
-
-    if (!response || !response.ok) {
-        offerQuickCards((response && response.error) || "Something went wrong. Try again.");
-        return;
-    }
-    if (response.cards.length === 0) {
-        offerQuickCards("The AI couldn't make useful questions from these notes. Try writing fuller notes.");
-        return;
-    }
-
-    const providerName = response.provider === "openai" ? "OpenAI" : "Gemini";
-    showSuggestions(response.cards, "ai",
-        `${response.cards.length} suggestion(s) from ${providerName}. Untick any you don't want to keep.`);
-
-    function showSuggestions(suggestedCards, source, message){
-    status.textContent = message;
-    const response = { cards: suggestedCards };
-
-
-    const checkboxes = [];
-    response.cards.forEach(card => {
-        const row = el("label", "ytn-suggestion");
-        const check = el("input");
-        check.type = "checkbox";
-        check.checked = true;
-        checkboxes.push({ check, card });
-
-        const text = el("div");
-        const q = el("div", "ytn-q", card.question);
-        const a = el("div", "ytn-a", card.answer);
-        text.appendChild(q);
-        text.appendChild(a);
-        if (card.timestamp) {
-            const from = el("div", "ytn-hint", `From note at ${card.timestamp}`);
-            from.style.marginTop = "6px";
-            text.appendChild(from);
-        }
-
-        row.appendChild(check);
-        row.appendChild(text);
-        body.appendChild(row);
-    });
-
-    const foot = addFooter();
-    const cancelBtn = el("button", "ytn-btn ytn-btn-ghost", "Cancel");
-    const saveBtn = el("button", "ytn-btn ytn-btn-primary", `Save ${checkboxes.length} flashcards`);
-    foot.appendChild(cancelBtn);
-    foot.appendChild(saveBtn);
-
-    const updateSaveLabel = () => {
-        const n = checkboxes.filter(c => c.check.checked).length;
-        saveBtn.textContent = `Save ${n} flashcard${n === 1 ? "" : "s"}`;
-        saveBtn.disabled = n === 0;
-    };
-    checkboxes.forEach(c => c.check.addEventListener("change", updateSaveLabel));
-
-    cancelBtn.addEventListener("click", close);
-    saveBtn.addEventListener("click", async () => {
-        const chosen = checkboxes.filter(c => c.check.checked).map(c => c.card);
-        for (const card of chosen) {
-            await saveFlashcard(card.question, card.answer, getVideoId(), card.noteId, source);
-        }
-        close();
-        renderNotes();
-        showToast(`Saved ${chosen.length} of ${checkboxes.length} ${source === "ai" ? "AI" : "quick"} flashcards ✧`);
-    });
+function refreshForCurrentPage() {
+    const box = document.getElementById("yt-notes-box");
+    const onVideo = Host.isVideoPage();
+    if (box) box.style.display = onVideo ? "flex" : "none";
+    if (onVideo) {
+        renderTab();
+        setTimeout(backfillVideoTitle, 1500); // YouTube updates the title shortly after navigation
     }
 }
+
+// Re-draw when data changes in another tab or in the popup.
+let redrawTimer = null;
+ext.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    if (["notes", "flashcards", "summaries"].some(k => k in changes) && !document.querySelector(".ytn-overlay")) {
+        clearTimeout(redrawTimer);
+        redrawTimer = setTimeout(() => { if (Host.isVideoPage()) renderTab(); }, 150);
+    }
+});
+
+(async function start() {
+    if (document.getElementById("yt-notes-box")) return;
+    await store.migrate().catch(e => console.warn("Mochi: migration failed", e));
+    createPanel();
+    refreshForCurrentPage();
+    Host.onNavigate(refreshForCurrentPage);
+})();

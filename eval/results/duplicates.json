@@ -1,0 +1,332 @@
+{
+  "dataset": {
+    "dev": 50,
+    "test": 50,
+    "devDuplicates": 25,
+    "testDuplicates": 25
+  },
+  "method": "TF-IDF (word unigrams, stop words removed, light stemming) + cosine similarity",
+  "idf": "Learned separately from each split's question texts, without labels",
+  "evaluationType": "Held-out at the pair level (no pair in both halves); not a question-level split and not an independently validated benchmark",
+  "sharedQuestions": {
+    "count": 2,
+    "questions": [
+      "Define diffusion.",
+      "What is the speed of light in vacuum?"
+    ],
+    "testPairsUsingThem": 3
+  },
+  "chosenThreshold": 0.55,
+  "thresholdInCode": 0.55,
+  "dev": {
+    "atChosen": {
+      "threshold": 0.55,
+      "pairs": 50,
+      "tp": 20,
+      "fp": 6,
+      "fn": 5,
+      "tn": 19,
+      "precision": 0.769,
+      "recall": 0.8,
+      "f1": 0.784
+    },
+    "grid": [
+      {
+        "threshold": 0.05,
+        "pairs": 50,
+        "tp": 25,
+        "fp": 20,
+        "fn": 0,
+        "tn": 5,
+        "precision": 0.556,
+        "recall": 1,
+        "f1": 0.714
+      },
+      {
+        "threshold": 0.1,
+        "pairs": 50,
+        "tp": 25,
+        "fp": 20,
+        "fn": 0,
+        "tn": 5,
+        "precision": 0.556,
+        "recall": 1,
+        "f1": 0.714
+      },
+      {
+        "threshold": 0.15,
+        "pairs": 50,
+        "tp": 25,
+        "fp": 20,
+        "fn": 0,
+        "tn": 5,
+        "precision": 0.556,
+        "recall": 1,
+        "f1": 0.714
+      },
+      {
+        "threshold": 0.2,
+        "pairs": 50,
+        "tp": 25,
+        "fp": 20,
+        "fn": 0,
+        "tn": 5,
+        "precision": 0.556,
+        "recall": 1,
+        "f1": 0.714
+      },
+      {
+        "threshold": 0.25,
+        "pairs": 50,
+        "tp": 25,
+        "fp": 19,
+        "fn": 0,
+        "tn": 6,
+        "precision": 0.568,
+        "recall": 1,
+        "f1": 0.725
+      },
+      {
+        "threshold": 0.3,
+        "pairs": 50,
+        "tp": 25,
+        "fp": 19,
+        "fn": 0,
+        "tn": 6,
+        "precision": 0.568,
+        "recall": 1,
+        "f1": 0.725
+      },
+      {
+        "threshold": 0.35,
+        "pairs": 50,
+        "tp": 24,
+        "fp": 19,
+        "fn": 1,
+        "tn": 6,
+        "precision": 0.558,
+        "recall": 0.96,
+        "f1": 0.706
+      },
+      {
+        "threshold": 0.4,
+        "pairs": 50,
+        "tp": 23,
+        "fp": 14,
+        "fn": 2,
+        "tn": 11,
+        "precision": 0.622,
+        "recall": 0.92,
+        "f1": 0.742
+      },
+      {
+        "threshold": 0.45,
+        "pairs": 50,
+        "tp": 20,
+        "fp": 8,
+        "fn": 5,
+        "tn": 17,
+        "precision": 0.714,
+        "recall": 0.8,
+        "f1": 0.755
+      },
+      {
+        "threshold": 0.5,
+        "pairs": 50,
+        "tp": 20,
+        "fp": 6,
+        "fn": 5,
+        "tn": 19,
+        "precision": 0.769,
+        "recall": 0.8,
+        "f1": 0.784
+      },
+      {
+        "threshold": 0.55,
+        "pairs": 50,
+        "tp": 20,
+        "fp": 6,
+        "fn": 5,
+        "tn": 19,
+        "precision": 0.769,
+        "recall": 0.8,
+        "f1": 0.784
+      },
+      {
+        "threshold": 0.6,
+        "pairs": 50,
+        "tp": 18,
+        "fp": 5,
+        "fn": 7,
+        "tn": 20,
+        "precision": 0.783,
+        "recall": 0.72,
+        "f1": 0.75
+      },
+      {
+        "threshold": 0.65,
+        "pairs": 50,
+        "tp": 14,
+        "fp": 3,
+        "fn": 11,
+        "tn": 22,
+        "precision": 0.824,
+        "recall": 0.56,
+        "f1": 0.667
+      },
+      {
+        "threshold": 0.7,
+        "pairs": 50,
+        "tp": 12,
+        "fp": 1,
+        "fn": 13,
+        "tn": 24,
+        "precision": 0.923,
+        "recall": 0.48,
+        "f1": 0.632
+      },
+      {
+        "threshold": 0.75,
+        "pairs": 50,
+        "tp": 11,
+        "fp": 1,
+        "fn": 14,
+        "tn": 24,
+        "precision": 0.917,
+        "recall": 0.44,
+        "f1": 0.595
+      },
+      {
+        "threshold": 0.8,
+        "pairs": 50,
+        "tp": 9,
+        "fp": 0,
+        "fn": 16,
+        "tn": 25,
+        "precision": 1,
+        "recall": 0.36,
+        "f1": 0.529
+      },
+      {
+        "threshold": 0.85,
+        "pairs": 50,
+        "tp": 9,
+        "fp": 0,
+        "fn": 16,
+        "tn": 25,
+        "precision": 1,
+        "recall": 0.36,
+        "f1": 0.529
+      },
+      {
+        "threshold": 0.9,
+        "pairs": 50,
+        "tp": 9,
+        "fp": 0,
+        "fn": 16,
+        "tn": 25,
+        "precision": 1,
+        "recall": 0.36,
+        "f1": 0.529
+      },
+      {
+        "threshold": 0.95,
+        "pairs": 50,
+        "tp": 8,
+        "fp": 0,
+        "fn": 17,
+        "tn": 25,
+        "precision": 1,
+        "recall": 0.32,
+        "f1": 0.485
+      }
+    ]
+  },
+  "test": {
+    "tfidf": {
+      "pairs": 50,
+      "tp": 21,
+      "fp": 5,
+      "fn": 4,
+      "tn": 20,
+      "precision": 0.808,
+      "recall": 0.84,
+      "f1": 0.824
+    },
+    "exactMatchBaseline": {
+      "pairs": 50,
+      "tp": 0,
+      "fp": 0,
+      "fn": 25,
+      "tn": 25,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0
+    }
+  },
+  "testErrors": [
+    {
+      "q1": "What is the function of the nucleus?",
+      "q2": "What does the nucleus do in a cell?",
+      "label": 1,
+      "score": 0.539,
+      "error": "missed duplicate"
+    },
+    {
+      "q1": "What does RBI stand for?",
+      "q2": "What is the full form of RBI?",
+      "label": 1,
+      "score": 0.385,
+      "error": "missed duplicate"
+    },
+    {
+      "q1": "What is the worst-case time complexity of quicksort?",
+      "q2": "How slow can quicksort get in big-O terms?",
+      "label": 1,
+      "score": 0.177,
+      "error": "missed duplicate"
+    },
+    {
+      "q1": "What is the derivative of e^x?",
+      "q2": "Differentiate e^x.",
+      "label": 1,
+      "score": 0,
+      "error": "missed duplicate"
+    },
+    {
+      "q1": "State Newton's second law.",
+      "q2": "State Newton's law of gravitation.",
+      "label": 0,
+      "score": 0.585,
+      "error": "false alarm"
+    },
+    {
+      "q1": "What is the formula for the area of a circle?",
+      "q2": "What is the formula for the circumference of a circle?",
+      "label": 0,
+      "score": 0.618,
+      "error": "false alarm"
+    },
+    {
+      "q1": "What is the worst-case time complexity of quicksort?",
+      "q2": "What is the worst-case time complexity of merge sort?",
+      "label": 0,
+      "score": 0.691,
+      "error": "false alarm"
+    },
+    {
+      "q1": "What is absolute zero in Celsius?",
+      "q2": "What is absolute zero in Kelvin?",
+      "label": 0,
+      "score": 0.605,
+      "error": "false alarm"
+    },
+    {
+      "q1": "What is the derivative of e^x?",
+      "q2": "What is the derivative of ln x?",
+      "label": 0,
+      "score": 0.652,
+      "error": "false alarm"
+    }
+  ]
+}

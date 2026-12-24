@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main, mochi-upgrade]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests (spaced repetition, TF-IDF, AI validation, storage, background worker, XP rules)
+        run: npm test
+        env:
+          TZ: Asia/Kolkata
+      - name: Duplicate-detection evaluation (fails if the threshold in code differs from the one chosen on dev)
+        run: node eval/duplicates.js
+      - name: AI evaluation harness, fixture mode (functional check only, no model)
+        run: node eval/ai-eval.js --fixtures
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: End-to-end journeys (browser demo + unpacked extension)
+        run: npx playwright test

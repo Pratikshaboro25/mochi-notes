@@ -1,0 +1,609 @@
+{
+ "description": "Hand-written question pairs for evaluating duplicate flashcard detection. Label 1 = the two questions ask for the same thing (a student would want only one card); 0 = they ask for different things. Written for this project (with AI assistance), not taken from a public benchmark. About half the non-duplicates are deliberately hard: they share most words with each other but ask about a different concept (e.g. electric charge vs electric current). The 'dev' half was used to choose the similarity threshold; the 'test' half was scored once, after the threshold was fixed. The split is by pair: no pair appears in both halves, but two question strings ('Define diffusion.' and 'What is the speed of light in vacuum?') appear in pairs in both halves. This is a small held-out project check, not an independently validated benchmark.",
+ "labels": {
+  "1": "duplicate",
+  "0": "not a duplicate"
+ },
+ "pairs": [
+  {
+   "split": "dev",
+   "q1": "What is inertia?",
+   "q2": "Define inertia.",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "State Newton's first law of motion.",
+   "q2": "What does Newton's first law say?",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is the SI unit of force?",
+   "q2": "Which unit is force measured in?",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is the function of mitochondria?",
+   "q2": "What do mitochondria do in a cell?",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "Define osmosis.",
+   "q2": "What is osmosis?",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is the formula for kinetic energy?",
+   "q2": "How do you calculate kinetic energy?",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is the powerhouse of the cell?",
+   "q2": "Which organelle is called the powerhouse of the cell?",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is a prime number?",
+   "q2": "Define a prime number.",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What does GDP stand for?",
+   "q2": "What is the full form of GDP?",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is the chemical formula of water?",
+   "q2": "Write the chemical formula for water.",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "Why is the sky blue?",
+   "q2": "What makes the sky look blue?",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is the time complexity of binary search?",
+   "q2": "How fast is binary search in big-O terms?",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "Who proposed the theory of evolution by natural selection?",
+   "q2": "Who came up with natural selection as the mechanism of evolution?",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is the role of chlorophyll in photosynthesis?",
+   "q2": "Why is chlorophyll needed for photosynthesis?",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is Ohm's law?",
+   "q2": "State Ohm's law.",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is the boiling point of water at sea level?",
+   "q2": "At what temperature does water boil at sea level?",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is a covalent bond?",
+   "q2": "Define covalent bonding.",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is inflation?",
+   "q2": "What does inflation mean in economics?",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is the derivative of sin x?",
+   "q2": "Differentiate sin x.",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is a stack data structure?",
+   "q2": "Explain what a stack is in data structures.",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is the main function of red blood cells?",
+   "q2": "What do red blood cells mainly do?",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is Avogadro's number?",
+   "q2": "State the value of Avogadro's constant.",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is opportunity cost?",
+   "q2": "Define opportunity cost.",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What causes tides on Earth?",
+   "q2": "Why do tides happen?",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is the difference between speed and velocity?",
+   "q2": "How is velocity different from speed?",
+   "label": 1
+  },
+  {
+   "split": "dev",
+   "q1": "What is the SI unit of electric charge?",
+   "q2": "What is the SI unit of electric current?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is mitosis?",
+   "q2": "What is meiosis?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "State Newton's first law of motion.",
+   "q2": "State Newton's third law of motion.",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is the formula for kinetic energy?",
+   "q2": "What is the formula for potential energy?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is an acid?",
+   "q2": "What is a base?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is the function of the ribosome?",
+   "q2": "What is the function of the lysosome?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is the time complexity of binary search?",
+   "q2": "What is the time complexity of bubble sort?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is nominal GDP?",
+   "q2": "What is real GDP?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is a prime number?",
+   "q2": "What is a composite number?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is the boiling point of water at sea level?",
+   "q2": "What is the freezing point of water at sea level?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "Define osmosis.",
+   "q2": "Define diffusion.",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is an ionic bond?",
+   "q2": "What is a covalent bond?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is the derivative of sin x?",
+   "q2": "What is the integral of sin x?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is a stack data structure?",
+   "q2": "What is a queue data structure?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What causes tides on Earth?",
+   "q2": "What causes earthquakes?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "Who wrote the Indian Constitution's first draft?",
+   "q2": "When did the Indian Constitution come into force?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is supply in economics?",
+   "q2": "What is the law of demand?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is the speed of light in vacuum?",
+   "q2": "What is the speed of sound in air?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is photosynthesis?",
+   "q2": "Where does photosynthesis take place in a plant cell?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is momentum?",
+   "q2": "What is the law of conservation of momentum?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is the unit of power?",
+   "q2": "What is the unit of energy?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is a vector quantity?",
+   "q2": "Give an example of a scalar quantity.",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is the capital of France?",
+   "q2": "What is the population of France?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What does DNA stand for?",
+   "q2": "Where is DNA found in a cell?",
+   "label": 0
+  },
+  {
+   "split": "dev",
+   "q1": "What is a recursive function?",
+   "q2": "What is an infinite loop?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is acceleration?",
+   "q2": "Define acceleration.",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "State Newton's second law.",
+   "q2": "What does Newton's second law of motion state?",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is the SI unit of pressure?",
+   "q2": "In which SI unit is pressure measured?",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is the function of the nucleus?",
+   "q2": "What does the nucleus do in a cell?",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "Define diffusion.",
+   "q2": "What is diffusion?",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is the formula for the area of a circle?",
+   "q2": "How do you find the area of a circle?",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "Which gas do plants absorb during photosynthesis?",
+   "q2": "What gas is taken in by plants for photosynthesis?",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is an even number?",
+   "q2": "Define an even number.",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What does RBI stand for?",
+   "q2": "What is the full form of RBI?",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is the chemical symbol for sodium?",
+   "q2": "Write the chemical symbol of sodium.",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "Why do objects float in water?",
+   "q2": "What makes an object float in water?",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is the worst-case time complexity of quicksort?",
+   "q2": "How slow can quicksort get in big-O terms?",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "Who discovered penicillin?",
+   "q2": "Which scientist discovered penicillin?",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is the role of enzymes in digestion?",
+   "q2": "Why are enzymes needed for digestion?",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is Hooke's law?",
+   "q2": "State Hooke's law.",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is absolute zero in Celsius?",
+   "q2": "What temperature in Celsius is absolute zero?",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is a metallic bond?",
+   "q2": "Define metallic bonding.",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is deflation?",
+   "q2": "What does deflation mean in economics?",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is the derivative of e^x?",
+   "q2": "Differentiate e^x.",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is a linked list?",
+   "q2": "Explain what a linked list is.",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is the main function of white blood cells?",
+   "q2": "What do white blood cells mainly do?",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is Planck's constant?",
+   "q2": "State the value of Planck's constant.",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is a monopoly?",
+   "q2": "Define a monopoly market.",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What causes seasons on Earth?",
+   "q2": "Why do we have seasons?",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is the difference between mass and weight?",
+   "q2": "How is weight different from mass?",
+   "label": 1
+  },
+  {
+   "split": "test",
+   "q1": "What is the SI unit of resistance?",
+   "q2": "What is the SI unit of resistivity?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is an exothermic reaction?",
+   "q2": "What is an endothermic reaction?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "State Newton's second law.",
+   "q2": "State Newton's law of gravitation.",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is the formula for the area of a circle?",
+   "q2": "What is the formula for the circumference of a circle?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is an oxidising agent?",
+   "q2": "What is a reducing agent?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is the function of the nucleus?",
+   "q2": "What is the function of the cell membrane?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is the worst-case time complexity of quicksort?",
+   "q2": "What is the worst-case time complexity of merge sort?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is fiscal policy?",
+   "q2": "What is monetary policy?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is an even number?",
+   "q2": "What is an odd number?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is absolute zero in Celsius?",
+   "q2": "What is absolute zero in Kelvin?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "Define diffusion.",
+   "q2": "Define active transport.",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is an isotope?",
+   "q2": "What is an isobar?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is the derivative of e^x?",
+   "q2": "What is the derivative of ln x?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is a linked list?",
+   "q2": "What is an array?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What causes seasons on Earth?",
+   "q2": "What causes day and night?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "Who discovered penicillin?",
+   "q2": "How does penicillin kill bacteria?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is demand elasticity?",
+   "q2": "What is supply elasticity?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is the speed of light in vacuum?",
+   "q2": "What is the refractive index of glass?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is respiration?",
+   "q2": "Where does respiration take place in the cell?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is work in physics?",
+   "q2": "What is the work-energy theorem?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is the unit of frequency?",
+   "q2": "What is the unit of wavelength?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is a scalar quantity?",
+   "q2": "Give an example of a vector quantity.",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is the capital of Japan?",
+   "q2": "What is the currency of Japan?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What does RNA stand for?",
+   "q2": "How is RNA different from DNA?",
+   "label": 0
+  },
+  {
+   "split": "test",
+   "q1": "What is a binary tree?",
+   "q2": "What is a binary search?",
+   "label": 0
+  }
+ ]
+}

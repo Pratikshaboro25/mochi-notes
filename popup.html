@@ -56,7 +56,7 @@
             font-weight: normal;
             color: #6d5ca8;
         }
-        .hero span { font-family: Georgia, serif; font-style: italic; color: #948c9e; }
+        .hero span { font-family: Georgia, serif; font-style: italic; color: #716a7c; }
         .petline {
             font-family: Georgia, serif;
             font-style: italic;
@@ -70,14 +70,14 @@
         .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
         .stat { background: #fff; border: 1px solid #e8e1d7; border-radius: 16px; padding: 9px 11px; }
         .stat b { display: block; font-size: 17px; font-weight: 600; }
-        .stat span { color: #948c9e; font-size: 11px; }
+        .stat span { color: #716a7c; font-size: 11px; }
         .stat.sage { background: #e2eedd; border-color: transparent; }
-        .stat.sage b { color: #4f7a47; }
+        .stat.sage b { color: #3e6836; }
         .stat.peach { background: #fbe4da; border-color: transparent; }
-        .stat.peach b { color: #b5603f; }
+        .stat.peach b { color: #9a4a2c; }
         .stat.sky { background: #e1edf7; border-color: transparent; }
-        .stat.sky b { color: #3f6f97; }
-        .section { font-family: Georgia, serif; font-style: italic; font-size: 13px; color: #948c9e; margin: 14px 0 8px; }
+        .stat.sky b { color: #35607f; }
+        .section { font-family: Georgia, serif; font-style: italic; font-size: 13px; color: #716a7c; margin: 14px 0 8px; }
         .setting-card {
             background: rgba(255,255,255,0.88);
             border: 1px solid #e8e1d7;
@@ -101,7 +101,7 @@
         .save-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
         .save-row input { flex: 1; }
         button {
-            background: linear-gradient(135deg, #b4a5e2, #9a88cc);
+            background: linear-gradient(135deg, #7a68b6, #7562b0);
             color: #fff;
             border: none;
             border-radius: 999px;
@@ -112,41 +112,68 @@
             white-space: nowrap;
         }
         button:hover { filter: brightness(0.98); }
-        .status { font-size: 11px; margin-top: 7px; color: #948c9e; min-height: 14px; }
-        .status.ok { color: #4f7a47; }
-        .status.error { color: #b5603f; }
-        .hint { font-size: 10.5px; color: #948c9e; margin-top: 7px; line-height: 1.45; }
+        .status { font-size: 11px; margin-top: 7px; color: #716a7c; min-height: 14px; }
+        .status.ok { color: #3e6836; }
+        .status.error { color: #9a4a2c; }
+        .hint { font-size: 10.5px; color: #716a7c; margin-top: 7px; line-height: 1.45; }
         a { color: #6d5ca8; }
         summary.section { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
         summary.section::-webkit-details-marker { display: none; }
         summary.section::after { content: "show ▾"; font-family: "Segoe UI", system-ui, sans-serif; font-style: normal; font-size: 11px; color: #9d8ccf; }
         details[open] > summary.section::after { content: "hide ▴"; }
         .provider-help { margin: 7px 1px 0; font-size: 10.5px; line-height: 1.45; color: #81798b; }
+        .stats { grid-template-columns: repeat(3, 1fr); }
+        .row { display: flex; gap: 8px; align-items: center; }
+        .btn-light { background: #fff; color: #5a4f6e; border: 1px solid #e8e1d7; }
+        .btn-light:hover { background: #f4efe7; }
+        .btn-small { padding: 5px 10px; font-size: 11.5px; }
+        .privacy { background: #fff; border: 1px solid #e8e1d7; border-radius: 15px; padding: 10px 12px; font-size: 11.5px; line-height: 1.5; color: #5a4f6e; }
+        .privacy ul { margin: 4px 0 0; padding-left: 16px; }
+        .demo { width: 100%; margin-bottom: 4px; }
+        .muted { color: #716a7c; font-size: 11px; }
+        button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid #9d8ccf; outline-offset: 2px; }
     </style>
 </head>
 <body>
     <div class="head">
         <h1>✿ Mochi Notes</h1>
-        <span class="version">v0.3</span>
+        <span class="version">v0.4</span>
     </div>
 
     <div class="wrap">
         <div class="hero"><b id="statDue">0</b><span id="statDueLabel">flashcards due today</span></div>
         <div class="petline" id="petLine">Mochi is waiting for your first note ✿</div>
 
-        <div class="stats">
+        <div class="stats" aria-label="Your study numbers">
             <div class="stat"><b id="statNotes">0</b><span>notes</span></div>
             <div class="stat"><b id="statVideos">0</b><span>videos</span></div>
             <div class="stat"><b id="statCards">0</b><span>flashcards</span></div>
+            <div class="stat peach"><b id="statStruggling">0</b><span>missed last time</span></div>
             <div class="stat sage"><b id="statMastered">0</b><span>mastered</span></div>
-            <div class="stat peach"><b id="statAi">0</b><span>AI cards kept</span></div>
-            <div class="stat sky"><b id="statReviewed">0</b><span>reviewed</span></div>
+            <div class="stat sky"><b id="statRecall">–</b><span>recall, 30 days</span></div>
         </div>
+        <div class="muted" id="statNote">Open any YouTube video to take notes and review. Recall counts due reviews only.</div>
+
+        <div class="section">Try it first</div>
+        <button id="openDemo" class="btn-light demo" type="button">Open the demo with sample notes</button>
+        <div class="muted">The demo uses clearly labelled sample data in its own tab. It doesn't touch your notes or call any AI.</div>
 
         <details id="aiSettings">
-        <summary class="section">✧ AI flashcard settings</summary>
+        <summary class="section">✧ AI settings and privacy</summary>
 
-        <div class="setting-card">
+        <div class="privacy">
+            <b>What leaves your browser</b>
+            <ul>
+                <li>Only when you ask for AI flashcards or a summary: the text of those notes (up to 30) and the video title, sent to the provider below with your own key.</li>
+                <li>Nothing else: no video, no other notes, no browsing history. Notes, cards and keys stay in this browser's extension storage.</li>
+            </ul>
+            <div class="row" style="margin-top:6px; justify-content: space-between;">
+                <span id="consentStatus" class="muted">Not agreed yet: Mochi will ask first.</span>
+                <button id="withdrawConsent" class="btn-light btn-small" type="button" hidden>Withdraw</button>
+            </div>
+        </div>
+
+        <div class="setting-card" style="margin-top:10px">
             <label for="providerMode">AI provider</label>
             <select id="providerMode">
                 <option value="auto-gemini">Auto: Gemini, then OpenAI</option>
@@ -154,39 +181,41 @@
                 <option value="gemini">Gemini only</option>
                 <option value="openai">OpenAI only</option>
             </select>
-            <div class="provider-help">Automatic mode uses the second provider if the first one fails. Add a key for each provider you want to use.</div>
+            <div class="provider-help">Auto mode uses the second provider if the first one fails. Add a key for each provider you want to use.</div>
         </div>
 
         <div class="setting-card">
             <label for="geminiApiKey">Google Gemini API key</label>
             <div class="save-row">
-                <input id="geminiApiKey" type="password" placeholder="Paste Gemini API key" autocomplete="off">
+                <input id="geminiApiKey" type="password" placeholder="Paste Gemini API key" autocomplete="off" spellcheck="false">
                 <button id="saveGeminiKey" type="button">Save</button>
             </div>
-            <div id="geminiKeyStatus" class="status">Checking key…</div>
-            <div class="hint">Get a key at <a href="https://aistudio.google.com" target="_blank">Google AI Studio</a>.</div>
+            <div class="row" style="justify-content: space-between;">
+                <div id="geminiKeyStatus" class="status">Checking…</div>
+                <button id="removeGeminiKey" class="btn-light btn-small" type="button" hidden>Remove</button>
+            </div>
+            <div class="hint">Free key at <a href="https://aistudio.google.com" target="_blank" rel="noopener">Google AI Studio</a>. Google's terms say free-tier prompts and replies may be used to improve its products, and require API users to be 18 or older.</div>
         </div>
 
         <div class="setting-card">
             <label for="openaiApiKey">OpenAI API key</label>
             <div class="save-row">
-                <input id="openaiApiKey" type="password" placeholder="Paste OpenAI API key" autocomplete="off">
+                <input id="openaiApiKey" type="password" placeholder="Paste OpenAI API key" autocomplete="off" spellcheck="false">
                 <button id="saveOpenAIKey" type="button">Save</button>
             </div>
-            <div id="openaiKeyStatus" class="status">Checking key…</div>
-            <div class="hint">Create a key at <a href="https://platform.openai.com/api-keys" target="_blank">OpenAI API keys</a>. ChatGPT subscriptions and API billing are separate.</div>
+            <div class="row" style="justify-content: space-between;">
+                <div id="openaiKeyStatus" class="status">Checking…</div>
+                <button id="removeOpenAIKey" class="btn-light btn-small" type="button" hidden>Remove</button>
+            </div>
+            <div class="hint">Create a key at <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OpenAI</a>. API billing is separate from ChatGPT plans.</div>
         </div>
 
         <div class="setting-card">
             <label for="geminiModel">Preferred Gemini model</label>
             <select id="geminiModel">
                 <option value="auto">Automatic (recommended)</option>
-                <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
-                <option value="gemini-3.7-flash">Gemini 3.7 Flash</option>
-                <option value="gemini-3.6-flash">Gemini 3.6 Flash</option>
-                <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite</option>
             </select>
-            <div class="hint">Automatic always uses Google's newest Flash model. If a chosen model is unavailable, Mochi finds one that works.</div>
+            <div class="hint">Automatic uses Google's current Flash model and, if it's unavailable, asks Google which models your key can use.</div>
         </div>
 
         <div class="setting-card">
@@ -195,13 +224,17 @@
                 <option value="gpt-4.1-mini">GPT-4.1 mini</option>
                 <option value="gpt-4o-mini">GPT-4o mini</option>
             </select>
-            <div class="hint">If the chosen model is unavailable, Mochi tries the other one, then finds one that works.</div>
+            <div class="hint">If the chosen model is unavailable, Mochi tries the other, then asks OpenAI which models your key can use.</div>
         </div>
 
+        <div class="hint">Each provider's own terms apply, including age limits. Without a key, Mochi still works fully, and quick cards need no AI.</div>
+        <div class="hint">Keys are stored unencrypted in this browser's extension storage, like most extensions that use your own key. Don't use Mochi on a shared computer with a key that has billing attached.</div>
         <div id="settingsStatus" class="status" aria-live="polite"></div>
         </details>
     </div>
 
+    <script src="lib/srs.js"></script>
+    <script src="lib/gamification.js"></script>
     <script src="popup.js"></script>
 </body>
 </html>

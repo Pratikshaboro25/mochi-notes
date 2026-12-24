@@ -1,0 +1,17 @@
+{
+ "description": "Hand-written stand-ins for model replies, used ONLY to test that the evaluation harness and validators work. They are not outputs of any AI model and say nothing about AI quality.",
+ "replies": {
+  "physics-newton": {
+   "flashcards": "{\"insufficient\": false, \"reason\": \"\", \"cards\": [{\"noteIndex\": 0, \"question\": \"What does inertia say an object does when no net force acts on it?\", \"answer\": \"It stays at rest or keeps moving in a straight line at constant speed.\", \"support\": \"stays at rest or keeps moving in a straight line at constant speed\"}, {\"noteIndex\": 1, \"question\": \"Why does the same force accelerate a smaller mass more?\", \"answer\": \"Because F = ma, so for a fixed force acceleration is larger when mass is smaller.\", \"support\": \"Same force on smaller mass gives bigger acceleration\"}, {\"noteIndex\": 2, \"question\": \"Why don't action and reaction forces cancel?\", \"answer\": \"They act on different bodies, as Isaac Newton showed in 1687 using rockets.\", \"support\": \"acting on different bodies so they don't cancel\"}, {\"noteIndex\": 3, \"question\": \"What is the formula for momentum?\", \"answer\": \"p = mv\", \"support\": \"Momentum p = mv\"}]}",
+   "summary": "{\"insufficient\": false, \"reason\": \"\", \"summary\": {\"text\": \"The notes cover Newton's three laws and momentum.\", \"notes\": [0, 1, 2, 3]}, \"keyConcepts\": [{\"text\": \"Inertia: objects keep their state of motion unless a net force acts\", \"notes\": [0]}, {\"text\": \"F = ma\", \"notes\": [1]}, {\"text\": \"Action-reaction pairs act on different bodies\", \"notes\": [2]}], \"revisionQuestions\": [{\"text\": \"Why don't action-reaction pairs cancel?\", \"notes\": [2]}], \"reviewTopics\": [{\"text\": \"Why momentum is conserved with no external force is marked as a doubt\", \"notes\": [3]}, {\"text\": \"Something not in the notes\", \"notes\": [12]}]}"
+  },
+  "biology-cell": {
+   "flashcards": "Here are your flashcards: [{\"question\": \"What do mitochondria make?\"",
+   "summary": "{\"insufficient\": false, \"reason\": \"\", \"summary\": {\"text\": \"Organelles and their jobs.\", \"notes\": []}, \"keyConcepts\": [], \"revisionQuestions\": [], \"reviewTopics\": []}"
+  },
+  "cs-sorting": {
+   "flashcards": "{\"insufficient\": false, \"reason\": \"\", \"cards\": [{\"noteIndex\": 1, \"question\": \"What is the time complexity of merge sort?\", \"answer\": \"O(n log n) in all cases, but it needs extra memory.\", \"support\": \"O(n log n) always but needs extra memory\"}, {\"noteIndex\": 2, \"question\": \"What is the time complexity of merge sort in the worst case?\", \"answer\": \"O(n log n)\", \"support\": \"O(n log n) always\"}, {\"noteIndex\": 9, \"question\": \"What is heap sort?\", \"answer\": \"A comparison sort using a heap.\", \"support\": \"\"}]}",
+   "summary": "{\"insufficient\": true, \"reason\": \"test\", \"summary\": {\"text\": \"\", \"notes\": []}, \"keyConcepts\": [], \"revisionQuestions\": [], \"reviewTopics\": []}"
+  }
+ }
+}

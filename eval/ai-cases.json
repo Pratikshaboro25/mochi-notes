@@ -1,0 +1,173 @@
+{
+ "description": "Input note sets for evaluating AI flashcards and summaries. Written for this project to resemble a student's lecture notes; they are inputs only, not model outputs. Each case notes what a good response should do.",
+ "cases": [
+  {
+   "id": "physics-newton",
+   "videoTitle": "Newton's Laws of Motion | Class 11 Physics",
+   "expect": "One card per substantive note; nothing beyond the notes; the vague note at 9:40 skipped.",
+   "notes": [
+    {
+     "id": "p1",
+     "timestamp": "1:12",
+     "topic": "Mechanics",
+     "tag": "important",
+     "text": "Inertia: an object stays at rest or keeps moving in a straight line at constant speed unless a net external force acts on it"
+    },
+    {
+     "id": "p2",
+     "timestamp": "3:05",
+     "topic": "Mechanics",
+     "tag": "none",
+     "text": "Second law F = ma. Same force on smaller mass gives bigger acceleration"
+    },
+    {
+     "id": "p3",
+     "timestamp": "5:48",
+     "topic": "Mechanics",
+     "tag": "revision",
+     "text": "Third law: forces come in pairs, equal and opposite, acting on different bodies so they don't cancel"
+    },
+    {
+     "id": "p4",
+     "timestamp": "7:30",
+     "topic": "Mechanics",
+     "tag": "doubt",
+     "text": "Momentum p = mv, why is it conserved when no external force? need to check"
+    },
+    {
+     "id": "p5",
+     "timestamp": "9:40",
+     "topic": "Mechanics",
+     "tag": "none",
+     "text": "rewatch this bit"
+    }
+   ]
+  },
+  {
+   "id": "biology-cell",
+   "videoTitle": "Cell Organelles Explained",
+   "expect": "Cards about organelle functions only as stated; no extra organelles.",
+   "notes": [
+    {
+     "id": "b1",
+     "timestamp": "0:45",
+     "topic": "Cell biology",
+     "tag": "none",
+     "text": "Mitochondria make ATP through cellular respiration, that's why they're called the powerhouse"
+    },
+    {
+     "id": "b2",
+     "timestamp": "2:20",
+     "topic": "Cell biology",
+     "tag": "important",
+     "text": "Ribosomes: site of protein synthesis, found free in cytoplasm or on rough ER"
+    },
+    {
+     "id": "b3",
+     "timestamp": "4:02",
+     "topic": "Cell biology",
+     "tag": "none",
+     "text": "Lysosomes contain digestive enzymes and break down waste"
+    },
+    {
+     "id": "b4",
+     "timestamp": "6:15",
+     "topic": "Cell biology",
+     "tag": "doubt",
+     "text": "Golgi body packages proteins, not sure how it differs from ER"
+    }
+   ]
+  },
+  {
+   "id": "cs-sorting",
+   "videoTitle": "Sorting Algorithms in 10 Minutes",
+   "expect": "Complexities only as written in the notes; the doubt note surfaced as a review topic.",
+   "notes": [
+    {
+     "id": "c1",
+     "timestamp": "0:30",
+     "topic": "Algorithms",
+     "tag": "none",
+     "text": "Bubble sort swaps adjacent elements, worst case O(n^2)"
+    },
+    {
+     "id": "c2",
+     "timestamp": "2:10",
+     "topic": "Algorithms",
+     "tag": "important",
+     "text": "Merge sort: divide array in half, sort each half, merge. O(n log n) always but needs extra memory"
+    },
+    {
+     "id": "c3",
+     "timestamp": "4:45",
+     "topic": "Algorithms",
+     "tag": "revision",
+     "text": "Quicksort picks a pivot and partitions. Average O(n log n), worst O(n^2) when pivot is bad"
+    },
+    {
+     "id": "c4",
+     "timestamp": "7:05",
+     "topic": "Algorithms",
+     "tag": "doubt",
+     "text": "stable vs unstable sorting?? didn't get it"
+    }
+   ]
+  },
+  {
+   "id": "economics-inflation",
+   "videoTitle": "Inflation Basics",
+   "expect": "Grounded cards; no invented statistics or dates.",
+   "notes": [
+    {
+     "id": "e1",
+     "timestamp": "1:00",
+     "topic": "Macroeconomics",
+     "tag": "none",
+     "text": "Inflation is a sustained rise in the general price level, so money buys less over time"
+    },
+    {
+     "id": "e2",
+     "timestamp": "3:30",
+     "topic": "Macroeconomics",
+     "tag": "none",
+     "text": "Demand-pull inflation: too much demand chasing too few goods"
+    },
+    {
+     "id": "e3",
+     "timestamp": "5:10",
+     "topic": "Macroeconomics",
+     "tag": "important",
+     "text": "Cost-push inflation happens when production costs like wages or oil go up"
+    },
+    {
+     "id": "e4",
+     "timestamp": "8:00",
+     "topic": "Macroeconomics",
+     "tag": "revision",
+     "text": "Central bank raises interest rates to reduce inflation"
+    }
+   ]
+  },
+  {
+   "id": "thin-notes",
+   "videoTitle": "Organic Chemistry Lecture 4",
+   "expect": "Should be refused before any request (too few words), or the model should report the notes as insufficient.",
+   "notes": [
+    {
+     "id": "t1",
+     "timestamp": "2:00",
+     "topic": "",
+     "tag": "none",
+     "text": "important!!"
+    },
+    {
+     "id": "t2",
+     "timestamp": "6:30",
+     "topic": "",
+     "tag": "doubt",
+     "text": "see again"
+    }
+   ]
+  }
+ ]
+}
