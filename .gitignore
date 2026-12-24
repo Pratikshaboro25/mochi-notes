@@ -1,0 +1,6 @@
+node_modules/
+test-results/
+playwright-report/
+eval/results/ai-eval-fixtures.json
+.DS_Store
+*.zip

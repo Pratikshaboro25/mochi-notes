@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mochi Notes · interactive demo</title>
+    <meta name="description" content="Try Mochi Notes with sample lecture notes and flashcards. Runs in your browser; nothing is sent anywhere.">
+    <link rel="stylesheet" href="demo.css">
+    <link rel="icon" href="favicon.png">
+</head>
+<body>
+    <header class="bar">
+        <div class="brand">✿ Mochi Notes <span>interactive demo</span></div>
+        <div class="labels">
+            <span class="pill">Sample data</span>
+            <span class="pill">No live AI</span>
+            <span class="pill">Nothing leaves this tab</span>
+        </div>
+        <div class="actions">
+            <button id="resetDemo" type="button">Reset demo</button>
+            <a href="https://github.com/Pratikshaboro25/mochi-notes" target="_blank" rel="noopener">GitHub</a>
+        </div>
+    </header>
+
+    <main class="stage">
+        <div class="picker" role="group" aria-label="Sample lectures">
+            <button type="button" data-video="demo-newton" class="active">Newton's Laws</button>
+            <button type="button" data-video="demo-cells">Cell Organelles</button>
+        </div>
+        <section class="player" aria-label="Sample lecture player">
+            <div class="screen" id="screen">
+                <div class="slide-kicker" id="slideKicker">Sample lecture</div>
+                <h1 id="slideTitle">Newton's Laws of Motion</h1>
+                <p id="slideText"></p>
+            </div>
+            <div class="controls">
+                <button id="playBtn" type="button" aria-label="Play">▶</button>
+                <input id="seek" type="range" min="0" max="720" value="0" step="1" aria-label="Position in the lecture">
+                <span id="clock">0:00 / 12:00</span>
+            </div>
+        </section>
+        <section class="howto">
+            <h2>Try this</h2>
+            <ol>
+                <li>Press play, pause at a slide and write a note in the panel. Click a note's time to jump back.</li>
+                <li>Open <b>Review cards</b>: two sample cards are due. Show the answer, then grade it.</li>
+                <li>Click <b>✧ AI flashcards</b> to see prepared sample suggestions go through Mochi's checks. One repeats an existing card and one adds a fact that isn't in the note, so you can see both warnings.</li>
+                <li>Open the <b>Summary</b> tab, then <b>Progress</b> for recall and topic stats.</li>
+            </ol>
+            <p class="small">The AI replies here were written in advance for the sample notes. They are not live AI output. In the extension, the same screens use your own Gemini or OpenAI key, after you agree to what's sent.</p>
+        </section>
+    </main>
+
+    <script src="sample-data.js"></script>
+    <script src="demo-chrome.js"></script>
+    <script src="demo-host.js"></script>
+    <script src="../lib/similarity.js"></script>
+    <script src="../lib/srs.js"></script>
+    <script src="../lib/gamification.js"></script>
+    <script src="../lib/quickcards.js"></script>
+    <script src="../lib/ai.js"></script>
+    <script src="../lib/store.js"></script>
+    <script src="../ui/host.js"></script>
+    <script src="../content.js"></script>
+</body>
+</html>

@@ -1,132 +1,92 @@
-// Popup: progress overview + Gemini/OpenAI provider and key settings.
-// API keys are stored in chrome.storage.local and used only by background.js.
+// Popup: progress overview, demo link, AI provider/key settings and consent.
+// API keys are kept in chrome.storage.local and used only by background.js.
+const SRS = window.MochiSRS;
+const Game = window.MochiGame;
+const CONSENT_VERSION = 1;
+const NAMES = { gemini: "Gemini", openai: "OpenAI" };
+
+const $ = id => document.getElementById(id);
 
 async function loadStats() {
-    const { notes = [], flashcards = [] } =
-        await chrome.storage.local.get(["notes", "flashcards"]);
-    const now = Date.now();
-
-    const due = flashcards.filter(c => (c.nextReview || 0) <= now).length;
-    document.getElementById("statDue").textContent = due;
-    document.getElementById("statDueLabel").textContent = due === 1 ? "flashcard due today" : "flashcards due today";
-    document.getElementById("statNotes").textContent = notes.length;
-    document.getElementById("statVideos").textContent =
-        new Set(notes.map(n => n.videoId)).size;
-    document.getElementById("statCards").textContent = flashcards.length;
-    document.getElementById("statMastered").textContent =
-        flashcards.filter(c => (c.box || 1) >= 5).length;
-    document.getElementById("statAi").textContent =
-        flashcards.filter(c => c.source === "ai").length;
-    document.getElementById("statReviewed").textContent =
-        flashcards.filter(c => c.lastReviewed).length;
+    const { notes = [], flashcards = [], reviewLog = [] } = await chrome.storage.local.get(["notes", "flashcards", "reviewLog"]);
+    const s = SRS.summarise(flashcards, reviewLog, Date.now());
+    $("statDue").textContent = s.dueIncludingNew;
+    $("statDueLabel").textContent = s.dueIncludingNew === 1 ? "flashcard due today" : "flashcards due today";
+    $("statNotes").textContent = notes.length;
+    $("statVideos").textContent = new Set(notes.map(n => n.videoId)).size;
+    $("statCards").textContent = flashcards.length;
+    $("statStruggling").textContent = s.struggling;
+    $("statMastered").textContent = s.mastered;
+    $("statRecall").textContent = s.recall30d === null ? "–" : `${Math.round(s.recall30d * 100)}%`;
 }
-
-const PET_STAGE_NAMES = [
-    [0, "tiny sprout"],
-    [20, "little sprout"],
-    [60, "leafy"],
-    [150, "budding"],
-    [300, "full bloom"]
-];
 
 async function loadPet() {
     const { pet } = await chrome.storage.local.get("pet");
     if (!pet || !pet.xp) return;
-
-    const stage = PET_STAGE_NAMES.filter(([min]) => pet.xp >= min).pop()[1];
-    const today = new Date();
-    const yesterday = new Date(Date.now() - 864e5);
-    const dayKey = date =>
-        `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
-    const streak =
-        (pet.lastStudyDay === dayKey(today) ||
-         pet.lastStudyDay === dayKey(yesterday)) ? pet.streak : 0;
-
-    document.getElementById("petLine").textContent =
-        `✿ Mochi is ${stage} · ${pet.xp} xp` +
-        (streak > 0 ? ` · ☀ ${streak}-day streak` : "");
+    const stage = Game.STAGES[Game.stageIndex(pet.xp)].name;
+    const streak = Game.currentStreak(pet, Date.now());
+    $("petLine").textContent = `✿ Mochi is ${stage} · ${pet.xp} xp` + (streak > 0 ? ` · ☀ ${streak}-day streak` : "");
 }
 
 function setStatus(id, message, type = "") {
-    const element = document.getElementById(id);
+    const element = $(id);
     element.textContent = message;
     element.className = `status ${type}`.trim();
 }
 
 async function loadSettings() {
-    const settings = await chrome.storage.local.get([
-        "geminiApiKey",
-        "openaiApiKey",
-        "providerMode",
-        "geminiModel",
-        "openaiModel"
-    ]);
-
-    document.getElementById("providerMode").value =
-        settings.providerMode || "auto-gemini";
-    document.getElementById("geminiModel").value =
-        settings.geminiModel || "auto";
-    document.getElementById("openaiModel").value =
-        settings.openaiModel || "gpt-4.1-mini";
-
-    // Open the settings automatically when no key is saved yet, so first-time users find them.
-    if (!settings.geminiApiKey && !settings.openaiApiKey) {
-        document.getElementById("aiSettings").open = true;
+    const s = await chrome.storage.local.get(["geminiApiKey", "openaiApiKey", "providerMode", "geminiModel", "openaiModel", "aiConsent"]);
+    $("providerMode").value = s.providerMode || "auto-gemini";
+    const geminiModel = s.geminiModel || "auto";
+    if (![...$("geminiModel").options].some(o => o.value === geminiModel)) $("geminiModel").appendChild(new Option(geminiModel, geminiModel));
+    $("geminiModel").value = geminiModel;
+    $("openaiModel").value = s.openaiModel || "gpt-4.1-mini";
+    if (!s.geminiApiKey && !s.openaiApiKey) $("aiSettings").open = true;
+    for (const [p, label] of [["gemini", "Gemini"], ["openai", "OpenAI"]]) {
+        const has = Boolean(s[`${p}ApiKey`]);
+        setStatus(`${p}KeyStatus`, has ? `✓ ${label} key saved in this browser` : `No ${label} key saved`, has ? "ok" : "");
+        $(`remove${label === "Gemini" ? "Gemini" : "OpenAI"}Key`).hidden = !has;
     }
-
-    setStatus(
-        "geminiKeyStatus",
-        settings.geminiApiKey ? "✓ Gemini key saved in this browser" : "No Gemini key saved",
-        settings.geminiApiKey ? "ok" : ""
-    );
-    setStatus(
-        "openaiKeyStatus",
-        settings.openaiApiKey ? "✓ OpenAI key saved in this browser" : "No OpenAI key saved",
-        settings.openaiApiKey ? "ok" : ""
-    );
+    const consent = s.aiConsent && s.aiConsent.version === CONSENT_VERSION ? s.aiConsent : null;
+    const agreed = consent ? Object.keys(consent.providers || {}) : [];
+    $("consentStatus").textContent = agreed.length
+        ? `You agreed to send notes to ${agreed.map(p => NAMES[p]).join(" and ")}.`
+        : "Not agreed yet: Mochi will ask before the first request.";
+    $("withdrawConsent").hidden = agreed.length === 0;
 }
 
 async function saveApiKey(inputId, storageKey, statusId, providerName) {
-    const input = document.getElementById(inputId);
+    const input = $(inputId);
     const key = input.value.trim();
-
-    if (!key) {
-        setStatus(statusId, `Paste an ${providerName} API key first.`, "error");
-        return;
-    }
-
+    if (!key) { setStatus(statusId, `Paste a ${providerName} API key first.`, "error"); return; }
+    if (/\s/.test(key) || key.length < 20) { setStatus(statusId, "That doesn't look like an API key. Check you copied all of it.", "error"); return; }
     await chrome.storage.local.set({ [storageKey]: key });
     input.value = "";
-    setStatus(statusId, `✓ ${providerName} key saved in this browser`, "ok");
-    setStatus("settingsStatus", "API key saved.", "ok");
+    await loadSettings();
+    setStatus("settingsStatus", `${providerName} key saved.`, "ok");
 }
 
-document.getElementById("saveGeminiKey").addEventListener("click", () => {
-    saveApiKey("geminiApiKey", "geminiApiKey", "geminiKeyStatus", "Gemini");
-});
-
-document.getElementById("saveOpenAIKey").addEventListener("click", () => {
-    saveApiKey("openaiApiKey", "openaiApiKey", "openaiKeyStatus", "OpenAI");
-});
-
-async function saveProviderSettings() {
-    const providerMode = document.getElementById("providerMode").value;
-    const geminiModel = document.getElementById("geminiModel").value;
-    const openaiModel = document.getElementById("openaiModel").value;
-
-    await chrome.storage.local.set({
-        providerMode,
-        geminiModel,
-        openaiModel
-    });
-
-    setStatus("settingsStatus", "✓ AI provider and model preferences saved.", "ok");
+async function removeKey(storageKey, providerName) {
+    await chrome.storage.local.remove(storageKey);
+    await loadSettings();
+    setStatus("settingsStatus", `${providerName} key removed.`, "ok");
 }
 
-["providerMode", "geminiModel", "openaiModel"].forEach(id => {
-    document.getElementById(id).addEventListener("change", saveProviderSettings);
+$("saveGeminiKey").addEventListener("click", () => saveApiKey("geminiApiKey", "geminiApiKey", "geminiKeyStatus", "Gemini"));
+$("saveOpenAIKey").addEventListener("click", () => saveApiKey("openaiApiKey", "openaiApiKey", "openaiKeyStatus", "OpenAI"));
+$("removeGeminiKey").addEventListener("click", () => removeKey("geminiApiKey", "Gemini"));
+$("removeOpenAIKey").addEventListener("click", () => removeKey("openaiApiKey", "OpenAI"));
+$("withdrawConsent").addEventListener("click", async () => {
+    await chrome.storage.local.remove("aiConsent");
+    await loadSettings();
+    setStatus("settingsStatus", "Consent withdrawn. Mochi will ask again before sending anything.", "ok");
 });
+["providerMode", "geminiModel", "openaiModel"].forEach(id => $(id).addEventListener("change", async () => {
+    await chrome.storage.local.set({ providerMode: $("providerMode").value, geminiModel: $("geminiModel").value, openaiModel: $("openaiModel").value });
+    setStatus("settingsStatus", "✓ Provider and model preferences saved.", "ok");
+}));
+$("openDemo").addEventListener("click", () => chrome.tabs.create({ url: chrome.runtime.getURL("demo/index.html") }));
 
-loadStats().catch(error => console.error("Could not load stats:", error));
-loadPet().catch(error => console.error("Could not load Mochi status:", error));
-loadSettings().catch(error => console.error("Could not load AI settings:", error));
+loadStats().catch(e => console.error("Could not load stats:", e));
+loadPet().catch(e => console.error("Could not load Mochi:", e));
+loadSettings().catch(e => console.error("Could not load settings:", e));
